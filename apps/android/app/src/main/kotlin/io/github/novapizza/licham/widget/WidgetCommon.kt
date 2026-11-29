@@ -18,6 +18,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
@@ -78,6 +80,17 @@ internal class WidgetLook(private val light: LichAmColors, private val dark: Lic
         }
 
         /**
+         * Colours for a widget on a card of [bg] (a colour picked in the app): the dark palette
+         * (light text) on a dark colour, else the light one. 0.18 is about where white and black
+         * text have the same contrast on it.
+         */
+        fun onColor(context: Context, bg: Color): WidgetLook {
+            val app = AppState(context.applicationContext)
+            val colors = LichAmColors.of(app.palette, dark = bg.luminance() < 0.18f)
+            return WidgetLook(colors, colors, ThemePref.LIGHT)
+        }
+
+        /**
          * Android 12+: the wallpaper's HINT_SUPPORTS_DARK_TEXT; 8.1-11: its main colour is light;
          * older, or no colours: false (light text, most wallpapers being darker).
          */
@@ -129,6 +142,26 @@ internal object WidgetFontScale {
 
 internal fun Float.clampTo(min: Float, max: Float) = coerceIn(min, max)
 
+/**
+ * What a widget reads from the app's settings (background, palette, theme, events), read again in a
+ * Glance session that is still running. Glance keeps a widget's session open a while after each
+ * update, and what provideGlance read before provideContent stays as it was in it: a new background
+ * picked in the app did not show (emulator, 2026-11-29: prefs said COLOR, the widget kept the
+ * theme's card a minute later). [changed] (at every [WidgetClock.updateAll]) bumps a state the
+ * session collects, so [read] builds its value again.
+ */
+internal object WidgetPrefs {
+    private val version = MutableStateFlow(0)
+
+    fun changed() { version.update { it + 1 } }
+
+    @Composable
+    fun <T> read(build: () -> T): T {
+        val v by version.collectAsState()
+        return remember(v) { build() }
+    }
+}
+
 /** Opening the app from a widget: the tab, and for the Calendar the day to select. */
 object WidgetLinks {
     const val EXTRA_TAB = "io.github.novapizza.licham.TAB"
@@ -168,9 +201,9 @@ object WidgetClock {
 
     suspend fun updateAll(context: Context) {
         WidgetFontScale.sync(context)
+        WidgetPrefs.changed()
         TodaySheetWidget().updateAll(context)
         MonthWidget().updateAll(context)
-        MonthClearWidget().updateAll(context)
     }
 
     /** [updateAll] from a broadcast receiver or an activity, off the main thread. */

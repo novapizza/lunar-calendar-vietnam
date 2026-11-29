@@ -22,6 +22,7 @@ import io.github.novapizza.licham.core.isInRange
 import io.github.novapizza.licham.core.orNull
 import io.github.novapizza.licham.core.presetEvents
 import io.github.novapizza.licham.core.toSolar
+import io.github.novapizza.licham.widget.WidgetClock
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.SetSerializer
 import kotlinx.serialization.builtins.serializer
@@ -31,6 +32,9 @@ import java.util.UUID
 
 enum class Tab { TODAY, CALENDAR, EVENTS, TOOLS }
 enum class ThemePref { SYSTEM, LIGHT, DARK }
+
+/** The Lịch tháng widget's background: the theme's card, a colour picked in the app, or the wallpaper under a scrim. */
+enum class WidgetBg { THEME, COLOR, CLEAR }
 
 /** Popups ("sheets"), as in the web app. */
 enum class SheetKind { MONTH_PICKER, QUICK_DATE, AUSPICIOUS, LUNAR_EVENTS, PERSONAL_EVENTS, EVENT_EDITOR, EVENT_DETAIL, ABOUT, BIRTH_DATE }
@@ -87,6 +91,13 @@ class AppState(context: Context) {
     var accentPref by mutableStateOf(read("accent", { AccentPref.valueOf(it) }, AccentPref.BAN_MENH))
         private set
     var themePref by mutableStateOf(read("theme", { ThemePref.valueOf(it) }, ThemePref.SYSTEM))
+        private set
+    /** Lịch tháng widget: background kind, its colour (ARGB, for COLOR) and scrim opacity (0-1, for CLEAR). */
+    var widgetBg by mutableStateOf(read("widgetBg", { WidgetBg.valueOf(it) }, WidgetBg.THEME))
+        private set
+    var widgetBgColor by mutableStateOf(read("widgetBgColor", { it.toLong(16).toInt() }, WIDGET_COLORS.first().second))
+        private set
+    var widgetBgScrim by mutableStateOf(read("widgetBgScrim", { it.toFloat().coerceIn(0f, 1f) }, 0.30f))
         private set
 
     val menh: Menh? get() = birthDate?.let { MenhCalc.ofBirthDate(it) }
@@ -244,6 +255,30 @@ class AppState(context: Context) {
 
     fun cycleTheme() = updateTheme(ThemePref.entries[(themePref.ordinal + 1) % ThemePref.entries.size])
 
+    // The widgets redraw at once on a change (one update per tap; the slider only when let go: every
+    // widget update is a job, and JobScheduler allows about 20 a minute).
+
+    fun updateWidgetBg(bg: WidgetBg) {
+        widgetBg = bg
+        save("widgetBg", bg.name)
+        WidgetClock.refresh(app)
+    }
+
+    fun updateWidgetBgColor(argb: Int) {
+        widgetBgColor = argb
+        save("widgetBgColor", "%08X".format(argb))
+        WidgetClock.refresh(app)
+    }
+
+    /** The scrim while the slider moves ([done] false: shown here only), saved and drawn when let go. */
+    fun updateWidgetBgScrim(value: Float, done: Boolean) {
+        widgetBgScrim = value.coerceIn(0f, 1f)
+        if (done) {
+            save("widgetBgScrim", widgetBgScrim.toString())
+            WidgetClock.refresh(app)
+        }
+    }
+
     private fun save(key: String, value: String?) {
         prefs.edit().apply { if (value == null) remove(key) else putString(key, value) }.apply()
     }
@@ -253,6 +288,18 @@ class AppState(context: Context) {
         val JSON = Json { ignoreUnknownKeys = true; coerceInputValues = true }
 
         fun prefs(context: Context) = context.getSharedPreferences("licham", Context.MODE_PRIVATE)
+
+        /** Colours offered for the Lịch tháng widget (ARGB): light ones first, then dark; no reds (Sundays are red). */
+        val WIDGET_COLORS: List<Pair<String, Int>> = listOf(
+            "Trắng" to 0xFFFFFFFF.toInt(),
+            "Kem" to 0xFFFAF3E3.toInt(),
+            "Hồng phấn" to 0xFFF8E1DC.toInt(),
+            "Xanh trời" to 0xFFDCE8F5.toInt(),
+            "Xanh bạc hà" to 0xFFDDEFE6.toInt(),
+            "Đen" to 0xFF141414.toInt(),
+            "Xanh đêm" to 0xFF1C2541.toInt(),
+            "Xanh rêu" to 0xFF23392E.toInt(),
+        )
 
         private fun readEvents(prefs: android.content.SharedPreferences): List<LunarEvent> {
             val events = prefs.getString("lunarEvents", null)?.let { runCatching { JSON.decodeFromString(ListSerializer(LunarEvent.serializer()), it) }.getOrNull() } ?: emptyList()

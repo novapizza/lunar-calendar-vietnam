@@ -41,6 +41,7 @@ import androidx.glance.text.TextStyle
 import io.github.novapizza.licham.AppState
 import io.github.novapizza.licham.R
 import io.github.novapizza.licham.Tab
+import io.github.novapizza.licham.WidgetBg
 import io.github.novapizza.licham.core.PersonalEvents
 import io.github.novapizza.licham.ui.eventColor
 import io.github.novapizza.licham.core.LunarEvent
@@ -73,16 +74,49 @@ import kotlin.math.roundToInt
  * - One UI 9 (Samsung): cell 374 × 418 px; the 2×2 widget beside it fills the cell, as this one does.
  * The cells' shapes are too alike to tell them apart, so the square follows the launcher: Xiaomi's.
  */
-open class MonthWidget(private val clear: Boolean = false) : GlanceAppWidget() {
+class MonthWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val look = if (clear) WidgetLook.onWallpaper(context) else WidgetLook.of(context)
         val square = squareCardsInTallCells(context)
-        val app = AppState(context.applicationContext)
-        val marks = Marks(app.userChi, app.lunarEvents)
         WidgetFontScale.sync(context)
-        provideContent { WidgetFontScale.Provide { Month(look, AppState.today(), square, marks, clear) } }
+        provideContent {
+            WidgetFontScale.Provide {
+                val (bg, marks) = WidgetPrefs.read {
+                    val app = AppState(context.applicationContext)
+                    MonthBg.of(context, app) to Marks(app.userChi, app.lunarEvents)
+                }
+                Month(bg, AppState.today(), square, marks)
+            }
+        }
+    }
+}
+
+/**
+ * The card under the month, as set in the app (Tiện ích → Nền tiện ích Lịch tháng; user,
+ * 2026-11-29, in place of a second "trong suốt" widget):
+ * - THEME: the app's surface, light or dark with the theme.
+ * - COLOR: a colour picked in the app; text in the light palette (dark text) on a light colour, the
+ *   dark palette on a dark one.
+ * - CLEAR: on the wallpaper, under a scrim of the palette's background at the opacity set in the app
+ *   (30 % by default); text light or dark from the wallpaper (WidgetLook.onWallpaper).
+ * Whatever the background, the month is drawn as the "trong suốt" widget was (user, 2026-11-29:
+ * "lấy code lịch tháng trong suốt làm chuẩn"): muted text in fg-2, today a filled brand box with the
+ * day in on-brand. (Before, the theme's card had fg-3 and today in the Calendar page's ring.)
+ */
+private class MonthBg(val look: WidgetLook, val card: (LichAmColors) -> Color) {
+    companion object {
+        fun of(context: Context, app: AppState): MonthBg = when (app.widgetBg) {
+            WidgetBg.THEME -> MonthBg(WidgetLook.of(context), { it.surface })
+            WidgetBg.COLOR -> {
+                val color = Color(app.widgetBgColor)
+                MonthBg(WidgetLook.onColor(context, color), { color })
+            }
+            WidgetBg.CLEAR -> {
+                val scrim = app.widgetBgScrim
+                MonthBg(WidgetLook.onWallpaper(context), { it.bg.copy(alpha = scrim) })
+            }
+        }
     }
 }
 
@@ -106,9 +140,6 @@ private const val DAY_OF_H = 0.55f
 
 /** The whole month shows when this many rows less than all of them fit at the width's type. */
 private const val FULL_MONTH_SLACK = 0.15f
-
-/** Opacity of the scrim behind Lịch tháng (trong suốt). */
-private const val CLEAR_SCRIM = 0.50f
 
 /** Fewest weeks shown, rather than two far apart (user, 2026-11-24: 4×2 "quá to về khoảng cách"). */
 private const val MIN_ROWS = 3
@@ -140,32 +171,15 @@ class MonthWidgetReceiver : GlanceAppWidgetReceiver() {
 }
 
 /**
- * Lịch tháng (trong suốt): the same month with no card, straight on the wallpaper (user,
- * 2026-11-29). Text in the light palette's colours (dark) on a wallpaper that suits dark text, else
- * the dark palette's (light): see WidgetLook.onWallpaper. Muted text is a step stronger (fg-2, not
- * fg-3), and today is a filled brand box, as there is no card for the ring to sit on. Its own class:
- * Glance finds a widget's ids by its GlanceAppWidget class, and updateAll must draw these clear.
- */
-class MonthClearWidget : MonthWidget(clear = true)
-
-class MonthClearWidgetReceiver : GlanceAppWidgetReceiver() {
-    override val glanceAppWidget: GlanceAppWidget = MonthClearWidget()
-
-    override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
-        super.onUpdate(context, appWidgetManager, appWidgetIds)
-        WidgetClock.schedule(context)
-    }
-}
-
-/**
  * What the dots and today's events need from the app: the days with a note, the user's year branch
  * (null: no birth date) and the user's own events (a dot in the first event's colour; named in the header).
  */
 private class Marks(val userChi: String?, val personal: List<LunarEvent>)
 
 @Composable
-private fun Month(look: WidgetLook, today: SolarDate, squareInTallCell: Boolean, marks: Marks, clear: Boolean) {
+private fun Month(bg: MonthBg, today: SolarDate, squareInTallCell: Boolean, marks: Marks) {
     val context = LocalContext.current
+    val look = bg.look
     val size = LocalSize.current
     val w = size.width.value
     // A cell up to 1.3× taller than wide gets a square card, low in the cell as HyperOS's own widgets
@@ -244,13 +258,12 @@ private fun Month(look: WidgetLook, today: SolarDate, squareInTallCell: Boolean,
     val open = actionStartActivity(WidgetLinks.open(context, Tab.CALENDAR, today))
     val spare = if (square) size.height.value - w else 0f
     Box(GlanceModifier.fillMaxSize().padding(top = (spare * 5f / 6f).dp, bottom = (spare / 6f).dp)) {
-    // Muted text (the year, weekdays, lunar days): fg-3 on the card, fg-2 on the wallpaper.
-    val muted: (LichAmColors) -> Color = if (clear) { c -> c.fg2 } else { c -> c.fg3 }
-    // On the wallpaper: a faint scrim of the palette's background (dark under light text, light
-    // under dark text), so text stays readable where the wallpaper turns the other way (emulator,
-    // 2026-11-29: the title on a light band of a dark wallpaper could not be read with none).
-    val card = GlanceModifier.fillMaxSize().cornerRadius(widgetCornerDp(context).dp)
-        .background(look.color { if (clear) it.bg.copy(alpha = CLEAR_SCRIM) else it.surface })
+    // Muted text (the year, weekdays, lunar days): fg-2, readable on the wallpaper too.
+    val muted: (LichAmColors) -> Color = { c -> c.fg2 }
+    // On the wallpaper the scrim (palette background: dark under light text, light under dark text)
+    // keeps text readable where the wallpaper turns the other way (emulator, 2026-11-29: the title
+    // over a light band of a dark wallpaper measured 1.04:1 with none, 2.04:1 at 30 %, 3.39:1 at 50 %).
+    val card = GlanceModifier.fillMaxSize().cornerRadius(widgetCornerDp(context).dp).background(look.color(bg.card))
     Column(card.padding(pad.dp)) {
         Column(GlanceModifier.fillMaxWidth().height(headerH.dp).clickable(open), verticalAlignment = Alignment.CenterVertically) {
             Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -283,7 +296,7 @@ private fun Month(look: WidgetLook, today: SolarDate, squareInTallCell: Boolean,
         }
         grid.chunked(7).forEach { week ->
             Row(GlanceModifier.fillMaxWidth().defaultWeight()) {
-                week.forEach { d -> DayCell(look, d, today, marks, GlanceModifier.defaultWeight().fillMaxHeight(), cellW, cellH, solarDp, if (showLunar) lunarDp else null, clear, muted) }
+                week.forEach { d -> DayCell(look, d, today, marks, GlanceModifier.defaultWeight().fillMaxHeight(), cellW, cellH, solarDp, if (showLunar) lunarDp else null, muted) }
             }
         }
     }
@@ -315,7 +328,7 @@ private fun todayEvents(today: SolarDate, personal: List<LunarEvent>): Pair<Stri
 }
 
 @Composable
-private fun DayCell(look: WidgetLook, d: SolarDate, today: SolarDate, marks: Marks, modifier: GlanceModifier, cellW: Float, cellH: Float, solarDp0: Float, lunarDp0: Float?, clear: Boolean, muted: (LichAmColors) -> Color) {
+private fun DayCell(look: WidgetLook, d: SolarDate, today: SolarDate, marks: Marks, modifier: GlanceModifier, cellW: Float, cellH: Float, solarDp0: Float, lunarDp0: Float?, muted: (LichAmColors) -> Color) {
     val context = LocalContext.current
     val info = DayInfo.orNull(d)
     val isToday = d == today
@@ -331,7 +344,7 @@ private fun DayCell(look: WidgetLook, d: SolarDate, today: SolarDate, marks: Mar
     val red = d.isSunday || info?.holiday != null
     // Other months' days fade, as on the Calendar page.
     val fade = if (inMonth) 1f else 0.35f
-    val solarColor = look.color { (if (isToday) (if (clear) it.onBrand else it.brand) else if (red) it.lunar else it.fg).copy(alpha = fade) }
+    val solarColor = look.color { (if (isToday) it.onBrand else if (red) it.lunar else it.fg).copy(alpha = fade) }
     // Dots: the app's 5 dp beside a 17 dp number, so about 0.3 of the number; 1 dp apart when stacked.
     val dotDp = (solarDp * 0.3f).clampTo(2.5f, 5f)
     // The first event's colour, gold for a note alone (as the Calendar page).
@@ -344,7 +357,7 @@ private fun DayCell(look: WidgetLook, d: SolarDate, today: SolarDate, marks: Mar
     }
     val cell = @Composable {
         Column(
-            GlanceModifier.fillMaxSize().let { if (isToday && !clear) it.cornerRadius(6.dp).background(look.color { c -> c.brandSoft }) else it },
+            GlanceModifier.fillMaxSize(),
             horizontalAlignment = Alignment.CenterHorizontally, verticalAlignment = Alignment.CenterVertically,
         ) {
             val solar = "${d.day}"
@@ -378,7 +391,7 @@ private fun DayCell(look: WidgetLook, d: SolarDate, today: SolarDate, marks: Mar
                     Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
                         WithDots(dayDots, dotDp, small.text.length * 0.55f * smallDp, room) {
                             val style = TextStyle(
-                                color = look.color { (if (isToday && clear) it.onBrand.copy(alpha = 0.85f) else if (mark) it.lunar else muted(it)).copy(alpha = fade) },
+                                color = look.color { (if (isToday) it.onBrand.copy(alpha = 0.85f) else if (mark) it.lunar else muted(it)).copy(alpha = fade) },
                                 fontSize = fixedSp(smallDp), fontWeight = if (mark) FontWeight.Bold else FontWeight.Normal,
                             )
                             if (small.month == null) {
@@ -409,17 +422,11 @@ private fun DayCell(look: WidgetLook, d: SolarDate, today: SolarDate, marks: Mar
             .clickable(actionStartActivity(WidgetLinks.open(context, Tab.CALENDAR, d))),
         contentAlignment = Alignment.Center,
     ) {
-        // Today is the widget's selected day: the Calendar page's 2 dp brand ring too, not only the
-        // soft fill, which was hard to see on a dark widget (user, Xiaomi, 2026-11-24). Glance has
-        // no border, and a tinted stroke drawable came out filled (emulator): a brand box 2 dp
-        // larger behind the cell, the cell on the widget's surface, then the soft fill.
-        if (isToday && clear) {
-            // No card for the ring to sit on: a filled brand box, the day in on-brand.
+        // Today is the widget's selected day: a filled brand box, the day in on-brand (the soft fill
+        // alone was hard to see on a dark widget, user, Xiaomi, 2026-11-24; the ring that followed
+        // needs the card's colour inside it, which a clear background does not have).
+        if (isToday) {
             Box(GlanceModifier.fillMaxSize().cornerRadius(8.dp).background(look.color { it.brand })) { cell() }
-        } else if (isToday) {
-            Box(GlanceModifier.fillMaxSize().cornerRadius(8.dp).background(look.color { it.brand }).padding(2.dp)) {
-                Box(GlanceModifier.fillMaxSize().cornerRadius(6.dp).background(look.color { it.surface })) { cell() }
-            }
         } else {
             cell()
         }
