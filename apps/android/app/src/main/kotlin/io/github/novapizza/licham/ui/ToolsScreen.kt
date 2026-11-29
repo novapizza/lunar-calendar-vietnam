@@ -1,5 +1,10 @@
 package io.github.novapizza.licham.ui
 
+import androidx.compose.runtime.getValue
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -157,24 +162,24 @@ private fun AccentRow(state: AppState) {
         Text("Màu chủ đạo", color = c.fg, fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold)
         if (menh == null) Text("Nhập ngày sinh để dùng màu hợp mệnh", color = c.fg2, fontSize = 12.sp, lineHeight = 16.sp)
         VSpace(8.dp)
-        Row(Modifier.fillMaxWidth().clip(R12).background(c.surface2).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            accentOptions(menh).forEach { (pref, label, element) ->
-                val active = element == state.palette
-                val swatch = LichAmColors.of(element, dark = false).brand
-                Column(
-                    Modifier.weight(1f).then(if (active) Modifier.webShadow(R8) else Modifier).clip(R8).background(if (active) c.surface else c.surface2)
-                        .clickable { state.updateAccent(pref) }.padding(horizontal = 4.dp, vertical = 8.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    // ring-2 ring-brand ring-offset-2 ring-offset-surface on the active swatch
+        val options = accentOptions(menh)
+        ChoiceGroup(options, options.firstOrNull { it.third == state.palette }, { state.updateAccent(it.first) }, corner = 24.dp) { (_, label, element), active ->
+            val swatch = LichAmColors.of(element, dark = false).brand
+            val size by animateDpAsState(if (active) 32.dp else 24.dp, spring(dampingRatio = 0.5f, stiffness = Spring.StiffnessMediumLow), label = "swatch")
+            Column(
+                Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                // The active swatch grows (spring) inside a ring of its colour.
+                Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) {
                     Box(
-                        Modifier.size(if (active) 32.dp else 24.dp)
+                        Modifier.size(size)
                             .then(if (active) Modifier.border(2.dp, swatch, Pill).padding(4.dp) else Modifier)
                             .clip(Pill).background(swatch),
                     )
-                    Text(label, color = if (active) c.fg else c.fg2, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold)
-                    Text(element.info.color, color = c.fg2, fontSize = 11.sp, lineHeight = 11.sp)
                 }
+                Text(label, color = if (active) c.fg else c.fg2, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold)
+                Text(element.info.color, color = c.fg2, fontSize = 11.sp, lineHeight = 11.sp)
             }
         }
     }
@@ -186,21 +191,17 @@ private fun ThemeRow(state: AppState) {
     Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
         Text("Giao diện", color = c.fg, fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold)
         VSpace(8.dp)
-        Row(Modifier.fillMaxWidth().clip(R12).background(c.surface2).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            listOf(
-                Triple(ThemePref.SYSTEM, "Theo máy", Icons.Outlined.DesktopWindows),
-                Triple(ThemePref.LIGHT, "Sáng", Icons.Filled.LightMode),
-                Triple(ThemePref.DARK, "Tối", Icons.Filled.DarkMode),
-            ).forEach { (pref, label, icon) ->
-                val active = state.themePref == pref
-                Column(
-                    Modifier.weight(1f).then(if (active) Modifier.webShadow(R8) else Modifier).clip(R8).background(if (active) c.surface else c.surface2)
-                        .clickable { state.updateTheme(pref) }.padding(horizontal = 4.dp, vertical = 8.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Icon(icon, null, Modifier.size(16.dp), tint = if (active) c.brand else c.fg2)
-                    Text(label, color = if (active) c.brand else c.fg2, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold)
-                }
+        val options = listOf(
+            Triple(ThemePref.SYSTEM, "Theo máy", Icons.Outlined.DesktopWindows),
+            Triple(ThemePref.LIGHT, "Sáng", Icons.Filled.LightMode),
+            Triple(ThemePref.DARK, "Tối", Icons.Filled.DarkMode),
+        )
+        ChoiceGroup(options, options.first { it.first == state.themePref }, { state.updateTheme(it.first) }, corner = 26.dp) { (_, label, icon), active ->
+            val fg by animateColorAsState(if (active) c.brand else c.fg2, label = "themeFg")
+            Row(Modifier.padding(horizontal = 4.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(icon, null, Modifier.size(16.dp), tint = fg)
+                HSpace(6.dp)
+                Text(label, color = fg, fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
             }
         }
     }

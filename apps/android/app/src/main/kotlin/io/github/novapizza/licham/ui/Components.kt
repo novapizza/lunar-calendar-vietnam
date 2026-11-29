@@ -1,11 +1,22 @@
 package io.github.novapizza.licham.ui
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateIntAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -34,6 +45,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,6 +56,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -85,6 +98,90 @@ fun SolarDate.longLabel() = "${weekdayName()}, $day/$month/$year"
 
 /** Letter spacing of h1–h4 on the web (-0.01em). */
 val HeadingTracking = (-0.01).em
+
+/**
+ * Material 3 Expressive press feedback: the control squashes a little while pressed and springs
+ * back with a slight overshoot when released.
+ */
+@Composable
+fun Modifier.pressSpring(interaction: MutableInteractionSource, pressedScale: Float = 0.94f): Modifier {
+    val pressed by interaction.collectIsPressedAsState()
+    val s by animateFloatAsState(
+        if (pressed) pressedScale else 1f,
+        spring(dampingRatio = 0.5f, stiffness = Spring.StiffnessMedium),
+        label = "press",
+    )
+    return graphicsLayer { scaleX = s; scaleY = s }
+}
+
+/**
+ * Material 3 Expressive connected choice (Giao diện, Màu chủ đạo, Âm / Dương lịch): a track with
+ * the chosen option on a thumb that slides (spring) to the option tapped; each option squashes
+ * while pressed. [corner] is the track's; the thumb's is 4 dp less, inside the 4 dp padding.
+ */
+@Composable
+fun <T> ChoiceGroup(
+    options: List<T>,
+    selected: T?,
+    onSelect: (T) -> Unit,
+    modifier: Modifier = Modifier,
+    corner: Dp = 24.dp,
+    track: Color = LocalLichAmColors.current.surface2,
+    thumb: Color = LocalLichAmColors.current.surface,
+    thumbShadow: Boolean = true,
+    item: @Composable (option: T, active: Boolean) -> Unit,
+) {
+    val index = options.indexOf(selected)
+    val gap = 4.dp
+    BoxWithConstraints(modifier.fillMaxWidth().clip(RoundedCornerShape(corner)).background(track).padding(4.dp)) {
+        val w = (maxWidth - gap * (options.size - 1)) / options.size
+        val x by animateDpAsState(
+            (w + gap) * index.coerceAtLeast(0),
+            spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow),
+            label = "choiceThumb",
+        )
+        val thumbShape = RoundedCornerShape((corner - 4.dp).coerceAtLeast(0.dp))
+        if (index >= 0) {
+            Box(Modifier.matchParentSize()) {
+                Box(
+                    Modifier.offset(x = x).width(w).fillMaxHeight()
+                        .then(if (thumbShadow) Modifier.webShadow(thumbShape) else Modifier)
+                        .clip(thumbShape).background(thumb),
+                )
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically) {
+            options.forEach { option ->
+                val interaction = remember { MutableInteractionSource() }
+                Box(
+                    Modifier.weight(1f).pressSpring(interaction, 0.92f).clip(thumbShape)
+                        .clickable(interactionSource = interaction, indication = LocalIndication.current) { onSelect(option) },
+                    contentAlignment = Alignment.Center,
+                ) { item(option, option == selected) }
+            }
+        }
+    }
+}
+
+/**
+ * Material 3 Expressive toggle shape: a rounded square ([off] % corners) that springs into a
+ * pill, or a circle in a square cell, when [on] (the chosen day, month, weekday).
+ */
+@Composable
+fun toggleShape(on: Boolean, off: Int = 25): Shape {
+    val corner by animateIntAsState(
+        if (on) 50 else off,
+        spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMediumLow),
+        label = "toggleShape",
+    )
+    return RoundedCornerShape(corner)
+}
+
+/**
+ * Height of the floating tab bar (and the gap around it) over the bottom of the content on
+ * phones; scrolling pages add it below their last item so nothing ends up under the bar.
+ */
+val LocalBottomBarSpace = compositionLocalOf { 0.dp }
 
 /**
  * --shadow-card: 0 1px 2px tint/5%, 0 4px 16px -4px tint/8% (tint = --shadow-tint).
@@ -164,8 +261,11 @@ fun Divider() = HorizontalDivider(color = LocalLichAmColors.current.line, thickn
 @Composable
 fun Chip(text: String, icon: ImageVector? = null, onClick: () -> Unit, tint: Color? = null, textColor: Color? = null) {
     val c = LocalLichAmColors.current
+    val interaction = remember { MutableInteractionSource() }
     Row(
-        Modifier.webShadow(Pill).clip(Pill).background(c.surface).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 8.dp),
+        Modifier.pressSpring(interaction).webShadow(Pill).clip(Pill).background(c.surface)
+            .clickable(interactionSource = interaction, indication = LocalIndication.current, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
@@ -192,22 +292,36 @@ fun Badge(text: String, fg: Color, bg: Color, icon: ImageVector? = null, fontSiz
 @Composable
 fun IconBtn(icon: ImageVector, description: String, onClick: () -> Unit, tint: Color? = null, bg: Color = Color.Transparent, size: Dp = 40.dp, iconSize: Dp = 20.dp) {
     val c = LocalLichAmColors.current
+    val interaction = remember { MutableInteractionSource() }
     Box(
-        Modifier.size(size).clip(Pill).background(bg).clickable(onClickLabel = description, onClick = onClick),
+        Modifier.pressSpring(interaction, 0.88f).size(size).clip(Pill).background(bg)
+            .clickable(interactionSource = interaction, indication = LocalIndication.current, onClickLabel = description, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(icon, description, Modifier.size(iconSize), tint = tint ?: c.fg2)
     }
 }
 
-/** `.btn`: rounded-xl px-4 py-2.5 text-sm semibold, gap 6; disabled 40% opacity. */
+/**
+ * `.btn`: px-4 py-2.5 text-sm semibold, gap 6; disabled 40% opacity. Material 3 Expressive: round
+ * at rest, morphing towards a rounded square while pressed (with the press spring).
+ */
 @Composable
 private fun Btn(text: String, onClick: () -> Unit, bg: Color, fg: Color, modifier: Modifier, enabled: Boolean, icon: ImageVector?, padV: Dp = 10.dp, padH: Dp = 16.dp, fontSize: Float = 14f) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val corner by animateIntAsState(
+        if (pressed) 24 else 50,
+        spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMedium),
+        label = "btnShape",
+    )
+    val shape = RoundedCornerShape(corner)
     Row(
         modifier
-            .clip(R12)
+            .pressSpring(interaction, 0.96f)
+            .clip(shape)
             .background(if (enabled) bg else bg.copy(alpha = bg.alpha * 0.4f))
-            .clickable(enabled = enabled, onClick = onClick)
+            .clickable(interactionSource = interaction, indication = LocalIndication.current, enabled = enabled, onClick = onClick)
             .padding(horizontal = padH, vertical = padV),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
@@ -336,7 +450,7 @@ fun Page(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(
-        modifier.verticalScroll(scroll).padding(padding),
+        modifier.verticalScroll(scroll).padding(padding).padding(bottom = LocalBottomBarSpace.current),
         verticalArrangement = Arrangement.spacedBy(gap),
         content = content,
     )

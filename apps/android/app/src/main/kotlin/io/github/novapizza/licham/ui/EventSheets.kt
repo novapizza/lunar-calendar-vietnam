@@ -610,7 +610,7 @@ internal fun EventEditorSheet(state: AppState, onClose: () -> Unit) {
                         PersonalEvents.WEEKDAY_SHORT.forEachIndexed { i, w ->
                             val on = i in f.weekdays
                             Box(
-                                Modifier.weight(1f).height(40.dp).clip(R12).background(if (on) c.brand else c.surface2)
+                                Modifier.weight(1f).height(40.dp).clip(toggleShape(on)).background(if (on) c.brand else c.surface2)
                                     .clickable { f.weekdays = if (on) f.weekdays - i else f.weekdays + i },
                                 contentAlignment = Alignment.Center,
                             ) { Text(w, color = if (on) c.onBrand else c.fg, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }

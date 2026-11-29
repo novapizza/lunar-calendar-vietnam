@@ -74,7 +74,7 @@ private fun Sheet(look: WidgetLook, d: SolarDate, own: String?, squareInTallCell
     val density = context.resources.displayMetrics.density
     val wPx = (w * density).toInt()
     val hPx = (h * density).toInt()
-    val painter = SheetPainter(context, look.now(context))
+    val painter = SheetPainter(context, look.now(context), widgetCornerDp(context))
     val bitmap = when {
         // Wider than tall (4×2 and the like): iOS's medium widget, the solar day left, the lunar ring right.
         w > h * 1.05f -> painter.paintMedium(d, info, wPx, hPx, density, nameOf(info, own))

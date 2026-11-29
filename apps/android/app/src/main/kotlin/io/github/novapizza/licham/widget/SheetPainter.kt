@@ -31,7 +31,13 @@ import kotlin.math.hypot
  * the gold ring on the left, the can chi on the right. The sheet fills the widget's box: a taller
  * box spreads the gaps between the parts, a wider one widens the sheet.
  */
-internal class SheetPainter(context: Context, private val c: LichAmColors) {
+/** [cornerDp]: the card's corner radius (widgetCornerDp), so it rounds off like the widgets beside it. */
+internal class SheetPainter(context: Context, private val c: LichAmColors, private val cornerDp: Float = 20f) {
+    private val density = context.resources.displayMetrics.density
+
+    /** Corner radius in the units the current card is drawn in (dp, or the full sheet's design units). */
+    private var cornerR = cornerDp
+
     private val playfair = ResourcesCompat.getFont(context, R.font.playfair_display) ?: Typeface.SERIF
     private val playfairItalic = ResourcesCompat.getFont(context, R.font.playfair_display_italic) ?: Typeface.create(Typeface.SERIF, Typeface.ITALIC)
     private val sansSemi = ResourcesCompat.getFont(context, R.font.be_vietnam_pro_semibold) ?: Typeface.DEFAULT_BOLD
@@ -58,6 +64,7 @@ internal class SheetPainter(context: Context, private val c: LichAmColors) {
         }
         val s = widthPx / w
         cv.scale(s, s)
+        cornerR = cornerDp * density / s
         drawSheet(cv, d, info, w, layout, extra, name)
         return bmp
     }
@@ -120,10 +127,11 @@ internal class SheetPainter(context: Context, private val c: LichAmColors) {
         val bmp = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
         val cv = Canvas(bmp)
         cv.scale(density, density)
+        cornerR = cornerDp
         val w = widthPx / density
         val h = heightPx / density
         val box = RectF(0f, 0f, w, h)
-        val path = Path().apply { addRoundRect(box, 20f, 20f, Path.Direction.CW) }
+        val path = Path().apply { addRoundRect(box, cornerR, cornerR, Path.Direction.CW) }
         val fill = Paint(Paint.ANTI_ALIAS_FLAG)
         fill.color = OPAQUE
         fill.shader = LinearGradient(0f, 0f, w, h, intArrayOf(argb(c.heroFrom), argb(c.heroVia), argb(c.heroTo)), null, Shader.TileMode.CLAMP)
@@ -141,9 +149,9 @@ internal class SheetPainter(context: Context, private val c: LichAmColors) {
         // The double gold hairline frame (iOS: 6pt in at 45 %, 9pt in at 25 %).
         val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1f }
         stroke.color = argb(accent, 0.45f)
-        cv.drawRoundRect(RectF(6.5f, 6.5f, w - 6.5f, h - 6.5f), 15f, 15f, stroke)
+        cv.drawRoundRect(RectF(6.5f, 6.5f, w - 6.5f, h - 6.5f), inner(5f), inner(5f), stroke)
         stroke.color = argb(accent, 0.25f)
-        cv.drawRoundRect(RectF(9.5f, 9.5f, w - 9.5f, h - 9.5f), 12f, 12f, stroke)
+        cv.drawRoundRect(RectF(9.5f, 9.5f, w - 9.5f, h - 9.5f), inner(8f), inner(8f), stroke)
         val k = minOf(w / baseW, h / baseH)
         cv.scale(k, k)
         content(cv, w / k, h / k)
@@ -205,7 +213,7 @@ internal class SheetPainter(context: Context, private val c: LichAmColors) {
 
         // Paper: lacquer gradient, soft light at 50% 25%, two faint moons.
         val paper = RectF(0f, paperTop, W, paperBottom)
-        val paperPath = bottomRounded(paper, 20f)
+        val paperPath = bottomRounded(paper, cornerR)
         fill.color = OPAQUE
         fill.shader = LinearGradient(0f, paperTop, W, paperBottom, intArrayOf(argb(c.heroFrom), argb(c.heroVia), argb(c.heroTo)), null, Shader.TileMode.CLAMP)
         cv.drawPath(paperPath, fill)
@@ -224,7 +232,7 @@ internal class SheetPainter(context: Context, private val c: LichAmColors) {
 
         // Binding: darker lacquer strip, the year, a gold edge.
         val binding = RectF(0f, 0f, W, BINDING)
-        val bindingPath = topRounded(binding, 20f)
+        val bindingPath = topRounded(binding, cornerR)
         fill.color = OPAQUE
         fill.shader = LinearGradient(0f, 0f, W, BINDING, intArrayOf(argb(c.heroFrom), argb(c.heroVia), argb(c.heroTo)), null, Shader.TileMode.CLAMP)
         cv.drawPath(bindingPath, fill)
@@ -239,9 +247,9 @@ internal class SheetPainter(context: Context, private val c: LichAmColors) {
         // Double gold hairline frame.
         stroke.shader = null
         stroke.color = argb(accent, 0.45f)
-        cv.drawRoundRect(RectF(12.5f, paperTop + 12.5f, W - 12.5f, paperBottom - 12.5f), 14f, 14f, stroke)
+        cv.drawRoundRect(RectF(12.5f, paperTop + 12.5f, W - 12.5f, paperBottom - 12.5f), inner(6f), inner(6f), stroke)
         stroke.color = argb(accent, 0.25f)
-        cv.drawRoundRect(RectF(16.5f, paperTop + 16.5f, W - 16.5f, paperBottom - 16.5f), 11f, 11f, stroke)
+        cv.drawRoundRect(RectF(16.5f, paperTop + 16.5f, W - 16.5f, paperBottom - 16.5f), inner(9f), inner(9f), stroke)
 
         // Contents, top to bottom with the app's line heights.
         val left = SIDE
@@ -428,6 +436,9 @@ internal class SheetPainter(context: Context, private val c: LichAmColors) {
         )
         cv.drawText(s, x, base, p)
     }
+
+    /** Radius of a frame [inset] inside the card's edge, following the card's corner. */
+    private fun inner(inset: Float) = (cornerR - inset).coerceAtLeast(2f)
 
     private fun bottomRounded(r: RectF, radius: Float) = Path().apply {
         addRoundRect(r, floatArrayOf(0f, 0f, 0f, 0f, radius, radius, radius, radius), Path.Direction.CW)
