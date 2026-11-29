@@ -173,7 +173,7 @@ private fun DayCellPick(d: SolarDate, selected: Boolean, isToday: Boolean, enabl
     val l = LunarCalendar.solarToLunar(d)
     val bg = when { selected -> c.brand; isToday -> c.brandSoft; else -> Color.Transparent }
     Column(
-        Modifier.fillMaxWidth().height(46.dp).clip(R12).background(bg).alpha(if (enabled) 1f else 0.3f)
+        Modifier.fillMaxWidth().height(46.dp).clip(toggleShape(selected)).background(bg).alpha(if (enabled) 1f else 0.3f)
             .clickable(enabled = enabled, onClick = onClick)
             .semantics { contentDescription = "Ngày ${d.day} tháng ${d.month} năm ${d.year}, âm lịch ${l.day} tháng ${l.month}" },
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
@@ -198,7 +198,7 @@ private fun <T> ChoiceGrid(items: List<T>, label: (T) -> String, selected: (T) -
                     val on = selected(it)
                     val ok = enabled(it)
                     Box(
-                        Modifier.weight(1f).height(44.dp).clip(R12).background(if (on) c.brand else c.surface)
+                        Modifier.weight(1f).height(44.dp).clip(toggleShape(on)).background(if (on) c.brand else c.surface)
                             .alpha(if (ok) 1f else 0f).clickable(enabled = ok) { onPick(it) },
                         contentAlignment = Alignment.Center,
                     ) { Text(label(it), color = if (on) c.onBrand else c.fg, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }

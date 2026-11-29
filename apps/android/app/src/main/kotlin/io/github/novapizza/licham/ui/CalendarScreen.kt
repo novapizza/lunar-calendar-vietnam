@@ -1,5 +1,6 @@
 package io.github.novapizza.licham.ui
 
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -403,17 +404,19 @@ private fun Dot(color: Color) = Box(Modifier.size(5.dp).clip(Pill).background(co
 /**
  * Square day cell: today = brand-soft fill, selected = brand outline (ring-2 inset);
  * solar 17px semibold (20/24px in wider cells), lunar 11px; dots 5px, 2px after the number.
+ * Material 3 Expressive: the selected cell springs from a rounded square into a circle.
  */
 @Composable
 private fun DayCell(cell: Cell, modifier: Modifier, selected: Boolean, today: Boolean, inMonth: Boolean, onClick: () -> Unit) {
     val c = LocalLichAmColors.current
     val info = cell.info
+    val shape = toggleShape(selected)
     BoxWithConstraints(
         modifier
             .aspectRatio(1f)
-            .clip(R12)
+            .clip(shape)
             .background(if (today) c.brandSoft else Color.Transparent)
-            .then(if (selected) Modifier.border(2.dp, c.brand, R12) else Modifier)
+            .then(if (selected) Modifier.border(2.dp, c.brand, shape) else Modifier)
             .clickable(enabled = info != null, onClickLabel = "${cell.date.day} tháng ${cell.date.month}", onClick = onClick)
             .alpha(if (inMonth) 1f else 0.35f),
         contentAlignment = Alignment.Center,

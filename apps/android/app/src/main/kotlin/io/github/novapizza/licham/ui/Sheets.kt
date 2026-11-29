@@ -1,5 +1,6 @@
 package io.github.novapizza.licham.ui
 
+import androidx.compose.animation.animateColorAsState
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -642,17 +643,12 @@ private fun LunarEventsSheet(state: AppState, onClose: () -> Unit) {
 @Composable
 internal fun Segmented(value: String, options: List<Pair<String, String>>, onChange: (String) -> Unit) {
     val c = LocalLichAmColors.current
-    Row(Modifier.fillMaxWidth().clip(R12).background(c.surface).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        options.forEach { (v, text) ->
-            val on = v == value
-            Box(
-                Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).background(if (on) c.brand else Color.Transparent)
-                    .clickable { onChange(v) }.padding(vertical = 6.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(text, color = if (on) c.onBrand else c.fg2, fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold)
-            }
-        }
+    ChoiceGroup(
+        options.map { it.first }, value, onChange,
+        corner = 22.dp, track = c.surface2, thumb = c.brand, thumbShadow = false,
+    ) { v, on ->
+        val fg by animateColorAsState(if (on) c.onBrand else c.fg2, label = "segFg")
+        Text(options.first { it.first == v }.second, color = fg, fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(vertical = 8.dp))
     }
 }
 

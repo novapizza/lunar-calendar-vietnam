@@ -1,5 +1,7 @@
 package io.github.novapizza.licham.widget
 
+import androidx.compose.ui.graphics.Color
+import io.github.novapizza.licham.ui.LichAmColors
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
@@ -71,16 +73,16 @@ import kotlin.math.roundToInt
  * - One UI 9 (Samsung): cell 374 × 418 px; the 2×2 widget beside it fills the cell, as this one does.
  * The cells' shapes are too alike to tell them apart, so the square follows the launcher: Xiaomi's.
  */
-class MonthWidget : GlanceAppWidget() {
+open class MonthWidget(private val clear: Boolean = false) : GlanceAppWidget() {
     override val sizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val look = WidgetLook.of(context)
+        val look = if (clear) WidgetLook.onWallpaper(context) else WidgetLook.of(context)
         val square = squareCardsInTallCells(context)
         val app = AppState(context.applicationContext)
         val marks = Marks(app.userChi, app.lunarEvents)
         WidgetFontScale.sync(context)
-        provideContent { WidgetFontScale.Provide { Month(look, AppState.today(), square, marks) } }
+        provideContent { WidgetFontScale.Provide { Month(look, AppState.today(), square, marks, clear) } }
     }
 }
 
@@ -104,6 +106,9 @@ private const val DAY_OF_H = 0.55f
 
 /** The whole month shows when this many rows less than all of them fit at the width's type. */
 private const val FULL_MONTH_SLACK = 0.15f
+
+/** Opacity of the scrim behind Lịch tháng (trong suốt). */
+private const val CLEAR_SCRIM = 0.50f
 
 /** Fewest weeks shown, rather than two far apart (user, 2026-11-24: 4×2 "quá to về khoảng cách"). */
 private const val MIN_ROWS = 3
@@ -135,13 +140,31 @@ class MonthWidgetReceiver : GlanceAppWidgetReceiver() {
 }
 
 /**
+ * Lịch tháng (trong suốt): the same month with no card, straight on the wallpaper (user,
+ * 2026-11-29). Text in the light palette's colours (dark) on a wallpaper that suits dark text, else
+ * the dark palette's (light): see WidgetLook.onWallpaper. Muted text is a step stronger (fg-2, not
+ * fg-3), and today is a filled brand box, as there is no card for the ring to sit on. Its own class:
+ * Glance finds a widget's ids by its GlanceAppWidget class, and updateAll must draw these clear.
+ */
+class MonthClearWidget : MonthWidget(clear = true)
+
+class MonthClearWidgetReceiver : GlanceAppWidgetReceiver() {
+    override val glanceAppWidget: GlanceAppWidget = MonthClearWidget()
+
+    override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
+        super.onUpdate(context, appWidgetManager, appWidgetIds)
+        WidgetClock.schedule(context)
+    }
+}
+
+/**
  * What the dots and today's events need from the app: the days with a note, the user's year branch
  * (null: no birth date) and the user's own events (a dot in the first event's colour; named in the header).
  */
 private class Marks(val userChi: String?, val personal: List<LunarEvent>)
 
 @Composable
-private fun Month(look: WidgetLook, today: SolarDate, squareInTallCell: Boolean, marks: Marks) {
+private fun Month(look: WidgetLook, today: SolarDate, squareInTallCell: Boolean, marks: Marks, clear: Boolean) {
     val context = LocalContext.current
     val size = LocalSize.current
     val w = size.width.value
@@ -221,12 +244,19 @@ private fun Month(look: WidgetLook, today: SolarDate, squareInTallCell: Boolean,
     val open = actionStartActivity(WidgetLinks.open(context, Tab.CALENDAR, today))
     val spare = if (square) size.height.value - w else 0f
     Box(GlanceModifier.fillMaxSize().padding(top = (spare * 5f / 6f).dp, bottom = (spare / 6f).dp)) {
-    Column(GlanceModifier.fillMaxSize().cornerRadius(20.dp).background(look.color { it.surface }).padding(pad.dp)) {
+    // Muted text (the year, weekdays, lunar days): fg-3 on the card, fg-2 on the wallpaper.
+    val muted: (LichAmColors) -> Color = if (clear) { c -> c.fg2 } else { c -> c.fg3 }
+    // On the wallpaper: a faint scrim of the palette's background (dark under light text, light
+    // under dark text), so text stays readable where the wallpaper turns the other way (emulator,
+    // 2026-11-29: the title on a light band of a dark wallpaper could not be read with none).
+    val card = GlanceModifier.fillMaxSize().cornerRadius(widgetCornerDp(context).dp)
+        .background(look.color { if (clear) it.bg.copy(alpha = CLEAR_SCRIM) else it.surface })
+    Column(card.padding(pad.dp)) {
         Column(GlanceModifier.fillMaxWidth().height(headerH.dp).clickable(open), verticalAlignment = Alignment.CenterVertically) {
             Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("Tháng ${today.month}", style = TextStyle(color = look.color { it.fg }, fontSize = fixedSp(titleDp), fontWeight = FontWeight.Bold), maxLines = 1)
                 if (showYear) {
-                    Text(" ${today.year}", style = TextStyle(color = look.color { it.fg3 }, fontSize = fixedSp(titleDp), fontWeight = FontWeight.Bold), maxLines = 1)
+                    Text(" ${today.year}", style = TextStyle(color = look.color(muted), fontSize = fixedSp(titleDp), fontWeight = FontWeight.Bold), maxLines = 1)
                 }
                 if (events != null && eventText != null) {
                     val festive = events.second
@@ -247,13 +277,13 @@ private fun Month(look: WidgetLook, today: SolarDate, squareInTallCell: Boolean,
         Row(GlanceModifier.fillMaxWidth().height(weekH.dp)) {
             CalendarData.calendar.weekDays.forEach { wd ->
                 Box(GlanceModifier.defaultWeight().fillMaxHeight(), contentAlignment = Alignment.Center) {
-                    Text(wd, style = TextStyle(color = look.color { if (wd == "CN") it.lunar else it.fg3 }, fontSize = fixedSp(weekDp), fontWeight = FontWeight.Medium), maxLines = 1)
+                    Text(wd, style = TextStyle(color = look.color { if (wd == "CN") it.lunar else muted(it) }, fontSize = fixedSp(weekDp), fontWeight = FontWeight.Medium), maxLines = 1)
                 }
             }
         }
         grid.chunked(7).forEach { week ->
             Row(GlanceModifier.fillMaxWidth().defaultWeight()) {
-                week.forEach { d -> DayCell(look, d, today, marks, GlanceModifier.defaultWeight().fillMaxHeight(), cellW, cellH, solarDp, if (showLunar) lunarDp else null) }
+                week.forEach { d -> DayCell(look, d, today, marks, GlanceModifier.defaultWeight().fillMaxHeight(), cellW, cellH, solarDp, if (showLunar) lunarDp else null, clear, muted) }
             }
         }
     }
@@ -285,7 +315,7 @@ private fun todayEvents(today: SolarDate, personal: List<LunarEvent>): Pair<Stri
 }
 
 @Composable
-private fun DayCell(look: WidgetLook, d: SolarDate, today: SolarDate, marks: Marks, modifier: GlanceModifier, cellW: Float, cellH: Float, solarDp0: Float, lunarDp0: Float?) {
+private fun DayCell(look: WidgetLook, d: SolarDate, today: SolarDate, marks: Marks, modifier: GlanceModifier, cellW: Float, cellH: Float, solarDp0: Float, lunarDp0: Float?, clear: Boolean, muted: (LichAmColors) -> Color) {
     val context = LocalContext.current
     val info = DayInfo.orNull(d)
     val isToday = d == today
@@ -301,7 +331,7 @@ private fun DayCell(look: WidgetLook, d: SolarDate, today: SolarDate, marks: Mar
     val red = d.isSunday || info?.holiday != null
     // Other months' days fade, as on the Calendar page.
     val fade = if (inMonth) 1f else 0.35f
-    val solarColor = look.color { (if (isToday) it.brand else if (red) it.lunar else it.fg).copy(alpha = fade) }
+    val solarColor = look.color { (if (isToday) (if (clear) it.onBrand else it.brand) else if (red) it.lunar else it.fg).copy(alpha = fade) }
     // Dots: the app's 5 dp beside a 17 dp number, so about 0.3 of the number; 1 dp apart when stacked.
     val dotDp = (solarDp * 0.3f).clampTo(2.5f, 5f)
     // The first event's colour, gold for a note alone (as the Calendar page).
@@ -314,7 +344,7 @@ private fun DayCell(look: WidgetLook, d: SolarDate, today: SolarDate, marks: Mar
     }
     val cell = @Composable {
         Column(
-            GlanceModifier.fillMaxSize().let { if (isToday) it.cornerRadius(6.dp).background(look.color { c -> c.brandSoft }) else it },
+            GlanceModifier.fillMaxSize().let { if (isToday && !clear) it.cornerRadius(6.dp).background(look.color { c -> c.brandSoft }) else it },
             horizontalAlignment = Alignment.CenterHorizontally, verticalAlignment = Alignment.CenterVertically,
         ) {
             val solar = "${d.day}"
@@ -348,7 +378,7 @@ private fun DayCell(look: WidgetLook, d: SolarDate, today: SolarDate, marks: Mar
                     Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
                         WithDots(dayDots, dotDp, small.text.length * 0.55f * smallDp, room) {
                             val style = TextStyle(
-                                color = look.color { (if (mark) it.lunar else it.fg3).copy(alpha = fade) },
+                                color = look.color { (if (isToday && clear) it.onBrand.copy(alpha = 0.85f) else if (mark) it.lunar else muted(it)).copy(alpha = fade) },
                                 fontSize = fixedSp(smallDp), fontWeight = if (mark) FontWeight.Bold else FontWeight.Normal,
                             )
                             if (small.month == null) {
@@ -383,7 +413,10 @@ private fun DayCell(look: WidgetLook, d: SolarDate, today: SolarDate, marks: Mar
         // soft fill, which was hard to see on a dark widget (user, Xiaomi, 2026-11-24). Glance has
         // no border, and a tinted stroke drawable came out filled (emulator): a brand box 2 dp
         // larger behind the cell, the cell on the widget's surface, then the soft fill.
-        if (isToday) {
+        if (isToday && clear) {
+            // No card for the ring to sit on: a filled brand box, the day in on-brand.
+            Box(GlanceModifier.fillMaxSize().cornerRadius(8.dp).background(look.color { it.brand })) { cell() }
+        } else if (isToday) {
             Box(GlanceModifier.fillMaxSize().cornerRadius(8.dp).background(look.color { it.brand }).padding(2.dp)) {
                 Box(GlanceModifier.fillMaxSize().cornerRadius(6.dp).background(look.color { it.surface })) { cell() }
             }

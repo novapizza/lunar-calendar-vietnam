@@ -121,7 +121,7 @@ fun TwoPanes(
 ) = PaneBox({ cols ->
     with(LocalDensity.current) {
         Row(Modifier.fillMaxSize()) {
-            CompositionLocalProvider(LocalPaneHeight provides cols.height.toDp() - top - leftBottom) {
+            CompositionLocalProvider(LocalPaneHeight provides cols.height.toDp() - top - leftBottom - LocalBottomBarSpace.current) {
                 Page(
                     Modifier.width(cols.split.toDp()).fillMaxHeight(),
                     padding = PaddingValues(start = cols.leftStart.toDp(), end = (cols.split - cols.leftEnd).toDp(), top = top, bottom = leftBottom),
@@ -153,7 +153,7 @@ fun FlowPanes(
     scroll: ScrollState = rememberScrollState(),
     content: @Composable () -> Unit,
 ) = PaneBox({ cols ->
-    Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(top = top, bottom = bottom)) {
+    Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(top = top, bottom = bottom + LocalBottomBarSpace.current)) {
         val leftColumn = with(LocalDensity.current) { (cols.leftEnd - cols.leftStart).toDp() }
         CompositionLocalProvider(LocalLeftColumn provides leftColumn) {
         Layout(content, Modifier.fillMaxWidth()) { measurables, constraints ->

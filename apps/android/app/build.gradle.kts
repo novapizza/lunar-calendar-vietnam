@@ -28,7 +28,7 @@ android {
     // The code's package stays io.github.novapizza.licham; the application id is the Play identity, from the
     // app's domain lunar.coding4pizza.com. Permanent after the first Play upload.
     namespace = "io.github.novapizza.licham"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.coding4pizza.lunar"

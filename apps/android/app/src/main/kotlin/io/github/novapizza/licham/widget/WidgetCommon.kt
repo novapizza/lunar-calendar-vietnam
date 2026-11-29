@@ -1,5 +1,9 @@
 package io.github.novapizza.licham.widget
 
+import androidx.compose.ui.graphics.luminance
+import android.app.WallpaperManager
+import android.app.WallpaperColors
+import android.os.Build
 import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
@@ -59,6 +63,32 @@ internal class WidgetLook(private val light: LichAmColors, private val dark: Lic
         fun of(context: Context): WidgetLook {
             val app = AppState(context.applicationContext)
             return WidgetLook(LichAmColors.of(app.palette, false), LichAmColors.of(app.palette, true), app.themePref)
+        }
+
+        /**
+         * Colours for a widget with no card, on the wallpaper: the light palette (dark text) when the
+         * wallpaper suits dark text, as the launcher decides for its own labels, else the dark palette
+         * (light text). Read at each redraw: a new wallpaper shows at the next update (hourly, at
+         * midnight, or when the app opens), as no broadcast tells an app it changed.
+         */
+        fun onWallpaper(context: Context): WidgetLook {
+            val app = AppState(context.applicationContext)
+            val colors = LichAmColors.of(app.palette, dark = !wallpaperSuitsDarkText(context))
+            return WidgetLook(colors, colors, ThemePref.LIGHT)
+        }
+
+        /**
+         * Android 12+: the wallpaper's HINT_SUPPORTS_DARK_TEXT; 8.1-11: its main colour is light;
+         * older, or no colours: false (light text, most wallpapers being darker).
+         */
+        private fun wallpaperSuitsDarkText(context: Context): Boolean {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O_MR1) return false
+            val colors = runCatching { WallpaperManager.getInstance(context).getWallpaperColors(WallpaperManager.FLAG_SYSTEM) }.getOrNull() ?: return false
+            return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                colors.colorHints and WallpaperColors.HINT_SUPPORTS_DARK_TEXT != 0
+            } else {
+                Color(colors.primaryColor.toArgb()).luminance() > 0.5f
+            }
         }
     }
 }
@@ -140,6 +170,7 @@ object WidgetClock {
         WidgetFontScale.sync(context)
         TodaySheetWidget().updateAll(context)
         MonthWidget().updateAll(context)
+        MonthClearWidget().updateAll(context)
     }
 
     /** [updateAll] from a broadcast receiver or an activity, off the main thread. */
@@ -158,3 +189,15 @@ class WidgetTickReceiver : BroadcastReceiver() {
         WidgetClock.refresh(context) { pending.finish() }
     }
 }
+
+/**
+ * Corner radius of home-screen widgets in dp: from Android 12 the system's
+ * (system_app_widget_background_radius, which the device's theme sets), so the app's cards round
+ * off like the widgets beside them; before Android 12, 20 dp (the app's cards).
+ */
+internal fun widgetCornerDp(context: Context): Float =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        context.resources.getDimension(android.R.dimen.system_app_widget_background_radius) / context.resources.displayMetrics.density
+    } else {
+        20f
+    }
