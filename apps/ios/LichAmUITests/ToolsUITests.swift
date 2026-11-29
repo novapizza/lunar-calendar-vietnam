@@ -125,4 +125,40 @@ final class ToolsUITests: XCTestCase {
         XCTAssertTrue(system.isSelected)
         XCTAssertFalse(light.isSelected)
     }
+
+    /// Nền tiện ích Lịch tháng: Màu shows the swatches, Trong suốt the scrim slider at 30 %; the choice
+    /// is kept, and the debug widget gallery draws the month on it.
+    func testWidgetBackgroundSetting() {
+        launch(tab: "tools")
+        let color = app.buttons["widgetbg-color"]
+        for _ in 0..<4 where !color.isHittable { app.swipeUp() }
+        color.tap()
+        XCTAssertTrue(app.buttons["Xanh đêm"].waitForExistence(timeout: 3), "the swatches show for Màu")
+        app.buttons["Xanh đêm"].tap()
+        XCTAssertTrue(app.buttons["Xanh đêm"].isSelected)
+        app.swipeUp()  // the row out from under the floating bar
+        shot("t-widgetbg-color")
+        relaunch(["-ui-widgets", "month", "-ui-open", "com.coding4pizza.lunar://open?d=2026-11-28"])
+        shot("t-widgetbg-color-gallery")
+
+        relaunch(["-ui-open", "com.coding4pizza.lunar://open?tab=tools"])
+        let clear = app.buttons["widgetbg-clear"]
+        for _ in 0..<4 where !clear.isHittable { app.swipeUp() }
+        XCTAssertTrue(color.isSelected, "Màu was kept")
+        clear.tap()
+        let slider = app.sliders["widgetbg-scrim"]
+        XCTAssertTrue(slider.waitForExistence(timeout: 3), "the scrim slider shows for Trong suốt")
+        XCTAssertTrue(app.staticTexts["30%"].exists, "30 % by default")
+        app.swipeUp()
+        shot("t-widgetbg-clear")
+        relaunch(["-ui-widgets", "month", "-ui-open", "com.coding4pizza.lunar://open?d=2026-11-28"])
+        shot("t-widgetbg-clear-gallery")
+    }
+
+    /// The app again with [args] and the store as it is (no -ui-reset).
+    private func relaunch(_ args: [String]) {
+        app.terminate()
+        app.launchArguments = args
+        app.launch()
+    }
 }

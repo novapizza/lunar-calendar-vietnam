@@ -198,7 +198,7 @@ private struct LunarRing: View {
 
 // MARK: - Lịch tháng
 
-/// Lịch tháng: this month as the Calendar's grid (solar day, small lunar day, today ringed, Sundays and
+/// Lịch tháng: this month as the Calendar's grid (solar day, small lunar day, today filled, Sundays and
 /// holidays red, dots for a good / bad day, a clash, an event); the header names today's events.
 /// Large: every week; medium and small: three weeks from today's (moved back near the month's end so
 /// the rows stay full; small has room for no more). Medium and large open Lịch on the day tapped.
@@ -240,7 +240,7 @@ struct MonthWidgetView: View {
                 HStack(spacing: 0) {
                     ForEach(CalendarData.calendar.weekDays, id: \.self) { w in
                         Text(w).font(.custom("BeVietnamPro-Medium", fixedSize: weekSize))
-                            .foregroundStyle(w == "CN" ? c.lunar : c.fg3).frame(maxWidth: .infinity)
+                            .foregroundStyle(w == "CN" ? c.lunar : c.fg2).frame(maxWidth: .infinity)
                     }
                 }
                 .frame(height: weekH)
@@ -263,7 +263,7 @@ struct MonthWidgetView: View {
         return HStack(spacing: 6) {
             Text("Tháng \(today.month)").font(.custom("BeVietnamPro-Bold", fixedSize: size)).foregroundStyle(c.fg)
             if !small || events == nil {
-                Text(String(today.year)).font(.custom("BeVietnamPro-Bold", fixedSize: size)).foregroundStyle(c.fg3)
+                Text(String(today.year)).font(.custom("BeVietnamPro-Bold", fixedSize: size)).foregroundStyle(c.fg2)
                     .layoutPriority(events == nil ? 1 : -1)
             }
             Spacer(minLength: 0)
@@ -319,7 +319,7 @@ private struct DayCellView: View {
             withDots(eventColor.map { [$0] } ?? [], dot) {
                 Text(verbatim: "\(day.day)")
                     .font(.custom(isToday ? "BeVietnamPro-Bold" : "BeVietnamPro-Medium", fixedSize: solarSize))
-                    .foregroundStyle(isToday ? c.brand : red ? c.lunar : c.fg)
+                    .foregroundStyle(isToday ? c.onBrand : red ? c.lunar : c.fg)
             }
             if let l = info?.lunar {
                 let mark = l.day == 1 || l.day == 15
@@ -343,7 +343,7 @@ private struct DayCellView: View {
                         if s.month != nil && s.leap { Text("n").font(.custom(mark ? "BeVietnamPro-Bold" : "BeVietnamPro-Regular", fixedSize: size * 0.7)) }
                     }
                     .font(.custom(mark ? "BeVietnamPro-Bold" : "BeVietnamPro-Regular", fixedSize: size))
-                    .foregroundStyle(mark ? c.lunar : c.fg3)
+                    .foregroundStyle(isToday ? c.onBrand.opacity(0.85) : mark ? c.lunar : c.fg2)
                     .lineLimit(1).minimumScaleFactor(0.6)
                 }
             }
@@ -351,10 +351,10 @@ private struct DayCellView: View {
         .opacity(fade)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background {
+            // Today: a filled brand box, the day in on-brand, whatever the background (as Android's
+            // widget since 0.1.17: "lấy code lịch tháng trong suốt làm chuẩn").
             if isToday {
-                RoundedRectangle(cornerRadius: 7).fill(c.brandSoft)
-                    .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(c.brand, lineWidth: 1.5))
-                    .padding(1)
+                RoundedRectangle(cornerRadius: 7).fill(c.brand).padding(1)
             }
         }
     }

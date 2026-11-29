@@ -10,6 +10,7 @@ struct WidgetGallery: View {
     let kind: String
     @Environment(AppState.self) private var state
     @Environment(\.colors) private var c
+    @Environment(\.colorScheme) private var scheme
 
     // The iPhone 17 Pro's widget sizes in points (phỏng đoán from Apple's size table for 402 pt wide).
     private let sizes: [(WidgetFamily, CGSize)] = [
@@ -36,8 +37,22 @@ struct WidgetGallery: View {
     @ViewBuilder
     private func widget(_ family: WidgetFamily, _ day: SolarDate) -> some View {
         if kind == "month" {
+            // Lịch tháng's background as set in Tiện ích (the gradient behind stands for the wallpaper),
+            // with the widget's colours (LichAmWidget's Themed).
+            let colors: LichAmColors = switch state.widgetBg {
+            case .color: LichAmColors(state.palette, dark: Color.luminance(argb: state.widgetBgColor) < 0.18)
+            case .clear: LichAmColors(state.palette, dark: scheme == .dark)
+            case .theme: c
+            }
             MonthWidgetView(today: day, family: family, userChi: state.userChi, personal: state.lunarEvents)
-                .background(c.surface)
+                .environment(\.colors, colors)
+                .background {
+                    switch state.widgetBg {
+                    case .color: Color(argb: state.widgetBgColor)
+                    case .clear: colors.bg.opacity(state.widgetBgScrim)
+                    case .theme: c.surface
+                    }
+                }
         } else {
             let name = DayInfo.orNil(day).flatMap { sheetName($0, state.lunarEvents) }
             SheetWidgetView(day: day, name: name, family: family).background(SheetPaper())

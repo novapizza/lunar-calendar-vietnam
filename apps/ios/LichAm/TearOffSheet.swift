@@ -88,7 +88,7 @@ private struct SheetBinding: View {
         case .dark: ("moon", "Giao diện: tối")
         }
         HStack(spacing: 0) {
-            IconBtn(icon: icon, label: label, tint: white) { state.cycleTheme() }
+            IconBtn(icon: icon, label: label, tint: white, glass: .clear) { state.cycleTheme() }
             Text(verbatim: "\(day.year)")
                 .font(AppFont.sans(15, .bold)).tracking(15 * 0.3)
                 .foregroundStyle(c.heroAccent)
@@ -96,7 +96,7 @@ private struct SheetBinding: View {
             if day == today() {
                 Color.clear.frame(width: 40, height: 40)
             } else {
-                IconBtn(icon: "arrow.uturn.backward", label: "Về hôm nay", tint: white) { state.selectDate(today()) }
+                IconBtn(icon: "arrow.uturn.backward", label: "Về hôm nay", tint: white, glass: .clear) { state.selectDate(today()) }
             }
         }
         .padding(.horizontal, 6)
@@ -150,7 +150,7 @@ struct SheetPage: View {
                 .frame(maxWidth: .infinity)
 
             HStack(spacing: 0) {
-                IconBtn(icon: "chevron.left", label: "Ngày trước", tint: .white.opacity(0.6), iconSize: 20, action: onPrev)
+                IconBtn(icon: "chevron.left", label: "Ngày trước", tint: .white.opacity(0.6), iconSize: 20, glass: .clear, action: onPrev)
                 Text(verbatim: "\(day.day)")
                     .font(AppFont.serifFigures(number))
                     .tracking(-0.02 * number)
@@ -159,7 +159,7 @@ struct SheetPage: View {
                     .frame(height: number * 1.05)
                     .accessibilityIdentifier("sheet-day")
                     .accessibilityLabel(day.longLabel)
-                IconBtn(icon: "chevron.right", label: "Ngày sau", tint: .white.opacity(0.6), iconSize: 20, action: onNext)
+                IconBtn(icon: "chevron.right", label: "Ngày sau", tint: .white.opacity(0.6), iconSize: 20, glass: .clear, action: onNext)
             }
 
             // Sundays and holidays (red on a paper calendar) get a gold seal on the weekday.

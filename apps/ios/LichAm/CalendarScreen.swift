@@ -104,8 +104,8 @@ private struct CalendarHeader: View {
                 if wide && !showingThisMonth {
                     SoftButton(text: "Hôm nay") { state.selectDate(t) }.padding(.trailing, 8)
                 }
-                IconBtn(icon: "chevron.left", label: "Tháng trước") { state.showMonth(m.plusMonths(-1).year, m.plusMonths(-1).month) }
-                IconBtn(icon: "chevron.right", label: "Tháng sau") { state.showMonth(m.plusMonths(1).year, m.plusMonths(1).month) }
+                IconBtn(icon: "chevron.left", label: "Tháng trước", glass: .regular) { state.showMonth(m.plusMonths(-1).year, m.plusMonths(-1).month) }
+                IconBtn(icon: "chevron.right", label: "Tháng sau", glass: .regular) { state.showMonth(m.plusMonths(1).year, m.plusMonths(1).month) }
             }
             .folding(fold) { f, title in FoldTitle(fold: f, content: title) }
             .zIndex(1)
@@ -461,8 +461,10 @@ private struct DayCell: View {
                 content(width: g.size.width).frame(width: g.size.width, height: g.size.height)
             }
             .aspectRatio(1, contentMode: .fit)
-            .background(RoundedRectangle(cornerRadius: 12).fill(isToday ? c.brandSoft : .clear))
-            .overlay { if selected { RoundedRectangle(cornerRadius: 12).strokeBorder(c.brand, lineWidth: 2) } }
+            // Selected: the ring morphs the cell from a rounded square to a circle (spring).
+            .background(MorphRect(percent: selected ? 50 : 25).fill(isToday ? c.brandSoft : .clear))
+            .overlay { MorphRect(percent: selected ? 50 : 25).strokeBorder(selected ? c.brand : .clear, lineWidth: 2) }
+            .animation(.spatial, value: selected)
             .opacity(inMonth ? 1 : 0.35)
             .contentShape(Rectangle())
         }
@@ -678,7 +680,7 @@ private struct MonthYearPicker: View {
                 }
                 Button { dismiss() } label: {
                     Image(systemName: "xmark").font(.system(size: 15, weight: .semibold)).foregroundStyle(c.fg2)
-                        .frame(width: 40, height: 40).background(Circle().fill(c.surface2))
+                        .frame(width: 40, height: 40).glassCircle(.regular, line: c.line, fallback: c.surface2)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Đóng")
@@ -707,8 +709,7 @@ private struct MonthYearPicker: View {
         .frame(maxHeight: .infinity, alignment: .top)
         .presentationDetents([.height(height)])
         .presentationDragIndicator(.visible)
-        .presentationBackground(c.surface)
-        .presentationCornerRadius(28)
+        .sheetSurface(c)
     }
 }
 
