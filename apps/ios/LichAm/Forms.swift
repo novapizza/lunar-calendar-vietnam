@@ -43,7 +43,7 @@ struct SheetFrame<Content: View>: View {
                 }
                 Button(action: onClose) {
                     Image(systemName: "xmark").font(.system(size: 15, weight: .semibold)).foregroundStyle(c.fg2)
-                        .frame(width: 40, height: 40).background(Circle().fill(c.surface2))
+                        .frame(width: 40, height: 40).glassCircle(.regular, line: c.line, fallback: c.surface2)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Đóng")
@@ -66,7 +66,7 @@ struct SheetFrame<Content: View>: View {
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { footerHeight = $0 }
             }
         }
-        .background(c.surface)
+        .backgroundBeforeGlass(c.surface)
         .foregroundStyle(c.fg)
     }
 }
@@ -215,23 +215,15 @@ struct SegmentedChoice<T: Hashable>: View {
     @Environment(\.colors) private var c
 
     var body: some View {
-        HStack(spacing: 4) {
-            ForEach(options, id: \.0) { value, label in
-                let active = value == selected
-                Button { pick(value) } label: {
-                    Text(label)
-                        .font(AppFont.sans(13, active ? .bold : .medium))
-                        .foregroundStyle(active ? c.brand : c.fg2)
-                        .frame(maxWidth: .infinity, minHeight: 36)
-                        .background(RoundedRectangle(cornerRadius: 9).fill(active ? c.surface : .clear))
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(active ? .isSelected : [])
-            }
+        // The chosen one on a brand thumb that slides to it (Android's Segmented).
+        ChoiceGroup(options: options.map(\.0), selected: selected, onSelect: pick, corner: 12, thumb: c.brand, thumbShadow: false,
+                    label: { v in options.first { $0.0 == v }!.1 }) { value, active in
+            Text(options.first { $0.0 == value }!.1)
+                .font(AppFont.sans(13, active ? .bold : .medium))
+                .foregroundStyle(active ? c.onBrand : c.fg2)
+                .frame(minHeight: 36)
+                .animation(.effects, value: active)
         }
-        .padding(4)
-        .background(RoundedRectangle(cornerRadius: 12).fill(c.surface2))
     }
 }
 
@@ -394,7 +386,8 @@ private struct PickDay: View {
                               color: selected ? c.onBrand.opacity(0.8) : special ? c.lunar : c.fg3)
             }
             .frame(maxWidth: .infinity, minHeight: 46, maxHeight: 46)
-            .background(RoundedRectangle(cornerRadius: 12).fill(selected ? c.brand : isToday ? c.brandSoft : .clear))
+            .background(MorphRect(percent: selected ? 50 : 25).fill(selected ? c.brand : isToday ? c.brandSoft : .clear))
+            .animation(.spatial, value: selected)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

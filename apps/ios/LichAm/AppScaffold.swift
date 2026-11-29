@@ -19,8 +19,9 @@ extension EnvironmentValues {
     @Entry var wideLayout = false
 }
 
-/// Android's AppScaffold: a bottom tab bar on phones (three labelled tabs plus the logo, which opens
-/// Tiện ích), a slim left rail on windows from 600 pt (iPad), as the web app.
+/// Android's AppScaffold: on phones a floating bar (a glass pill with the three tabs, the active one
+/// widened with its label, and the logo button beside it, which opens Tiện ích), a slim left rail on
+/// windows from 600 pt (iPad), as the web app. Tabs change with a fade and a slight scale.
 struct AppScaffold: View {
     @Environment(AppState.self) private var state
     @Environment(\.colors) private var c
@@ -28,13 +29,19 @@ struct AppScaffold: View {
     var body: some View {
         GeometryReader { geo in
             let wide = geo.size.width >= 600
-            let screen = Group {
-                switch state.tab {
-                case .today: TodayScreen()
-                case .calendar: CalendarScreen()
-                case .events: EventsScreen()
-                case .tools: ToolsScreen()
+            let screen = ZStack {
+                Group {
+                    switch state.tab {
+                    case .today: TodayScreen()
+                    case .calendar: CalendarScreen()
+                    case .events: EventsScreen()
+                    case .tools: ToolsScreen()
+                    }
                 }
+                .id(state.tab)
+                .transition(.asymmetric(
+                    insertion: .opacity.animation(.easeOut(duration: 0.2).delay(0.06)).combined(with: .scale(scale: 0.97)),
+                    removal: .opacity.animation(.easeIn(duration: 0.09))))
             }
             .environment(\.wideLayout, wide)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -47,9 +54,12 @@ struct AppScaffold: View {
                     screen
                 }
             } else {
-                VStack(spacing: 0) {
-                    screen
-                    BottomBar()
+                // The content runs under the bar (it floats); scroll views get a bottom margin so their
+                // end stops above it. (A safe-area padding clipped them at the bar's top edge instead,
+                // simulator 2026-11-29: the screens' GeometryReader ends at the safe area.)
+                ZStack(alignment: .bottom) {
+                    screen.contentMargins(.bottom, barHeight + barMargin * 2, for: .scrollContent)
+                    FloatingBar().padding(.bottom, barMargin)
                 }
             }
         }
@@ -61,35 +71,103 @@ struct AppScaffold: View {
                 .environment(state)
                 .environment(\.colors, c)
                 .presentationDragIndicator(.visible)
-                .presentationBackground(c.surface)
-                .presentationCornerRadius(28)
+                .sheetSurface(c)
         }
     }
 }
 
-private struct BottomBar: View {
+private let barHeight: CGFloat = 64
+private let barMargin: CGFloat = 8
+
+/// The phone's floating bar: the tabs in a glass pill, the active one on a brand pill that slides to
+/// it and widens to show its label; the logo button (Tiện ích) beside it.
+private struct FloatingBar: View {
     @Environment(AppState.self) private var state
+    @Environment(\.colors) private var c
+    @Namespace private var ns
+
+    var body: some View {
+        // One glass layer for the pill and the logo button (8 < the 10 pt gap: they stay apart).
+        GlassGroup(spacing: 8) { bar }
+            .padding(.horizontal, 16)
+    }
+
+    private var bar: some View {
+        HStack(spacing: 10) {
+            HStack(spacing: 4) {
+                ForEach(nav, id: \.tab) { item in
+                    BarItem(item: item, active: state.tab == item.tab, ns: ns) { withAnimation(.spatial) { state.selectTab(item.tab) } }
+                        .accessibilityIdentifier("tab-\(item.tab.rawValue.lowercased())")
+                }
+            }
+            .padding(6)
+            .frame(maxWidth: .infinity, minHeight: barHeight, maxHeight: barHeight)
+            .glassBackground(in: Capsule(), line: c.line)
+            .webShadow(c.shadowTint, float: true)
+            ToolsButton(active: state.tab == .tools) { withAnimation(.spatial) { state.selectTab(.tools) } }
+        }
+    }
+}
+
+/// A tab in the floating bar: the icon alone, or on the brand pill with its label when active (it
+/// then takes the room the others leave).
+private struct BarItem: View {
+    let item: NavItem
+    let active: Bool
+    let ns: Namespace.ID
+    let action: () -> Void
     @Environment(\.colors) private var c
 
     var body: some View {
-        VStack(spacing: 0) {
-            Rectangle().fill(c.line).frame(height: 1)
-            HStack(spacing: 0) {
-                ForEach(nav, id: \.tab) { item in
-                    TabButton(item: item, active: state.tab == item.tab) { state.selectTab(item.tab) }
-                        .frame(maxWidth: .infinity)
-                        .accessibilityIdentifier("tab-\(item.tab.rawValue.lowercased())")
+        Button(action: action) {
+            HStack(spacing: 6) {
+                Image(systemName: active ? item.iconOn : item.icon)
+                    .font(.system(size: 18, weight: active ? .semibold : .regular))
+                if active {
+                    Text(item.label).font(AppFont.sans(13, .bold)).lineLimit(1).fixedSize()
+                        .transition(.opacity.combined(with: .scale(scale: 0.8, anchor: .leading)))
                 }
-                Button { state.selectTab(.tools) } label: {
-                    Logo(active: state.tab == .tools, size: 36)
-                        .frame(maxWidth: .infinity, minHeight: 60)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Tiện ích và cài đặt")
             }
+            .foregroundStyle(active ? c.onBrand : c.fg2)
+            .frame(maxWidth: active ? .infinity : 52, maxHeight: .infinity)
+            .background {
+                if active { Capsule().fill(c.brand).matchedGeometryEffect(id: "pill", in: ns) }
+            }
+            .contentShape(Capsule())
         }
-        .background(c.surface.ignoresSafeArea(edges: .bottom))
+        .buttonStyle(PressSpring(scale: 0.9))
+        .accessibilityLabel(item.label)
+        .accessibilityAddTraits(active ? [.isButton, .isSelected] : .isButton)
+    }
+}
+
+/// The logo on its lacquer, 64 pt: a rounded square that rounds off further when Tiện ích is open.
+/// On iOS 26 the lacquer is glass tinted with it, in the bar's glass container.
+private struct ToolsButton: View {
+    let active: Bool
+    let action: () -> Void
+    @Environment(\.colors) private var c
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: active ? 32 : 20, style: .continuous)
+        Button(action: action) {
+            Group {
+                if #available(iOS 26, *) {
+                    logo.glassEffect(.regular.tint(c.logo).interactive(), in: shape)
+                } else {
+                    logo.background(c.logo).clipShape(shape).webShadow(c.shadowTint, float: true)
+                }
+            }
+            .animation(.spatial, value: active)
+        }
+        .buttonStyle(PressSpring(scale: 0.9))
+        .accessibilityLabel("Tiện ích và cài đặt")
+        .accessibilityAddTraits(active ? [.isButton, .isSelected] : .isButton)
+    }
+
+    private var logo: some View {
+        Image("LogoMark").resizable().frame(width: 56, height: 56)
+            .frame(width: barHeight, height: barHeight)
     }
 }
 

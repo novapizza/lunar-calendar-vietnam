@@ -46,6 +46,20 @@ extension Color {
     }
 }
 
+extension Color {
+    /// 0xAARRGGBB → Color (sRGB).
+    init(argb: UInt32) {
+        self.init(.sRGB, red: Double((argb >> 16) & 0xFF) / 255, green: Double((argb >> 8) & 0xFF) / 255,
+                  blue: Double(argb & 0xFF) / 255, opacity: Double((argb >> 24) & 0xFF) / 255)
+    }
+
+    /// WCAG relative luminance of a 0xAARRGGBB colour (alpha ignored).
+    static func luminance(argb: UInt32) -> Double {
+        func lin(_ v: UInt32) -> Double { let c = Double(v & 0xFF) / 255; return c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4) }
+        return 0.2126 * lin(argb >> 16) + 0.7152 * lin(argb >> 8) + 0.0722 * lin(argb)
+    }
+}
+
 extension EnvironmentValues {
     @Entry var colors = LichAmColors(.hoa, dark: false)
 }

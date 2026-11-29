@@ -142,12 +142,14 @@ struct Badge: View {
     }
 }
 
-/// `.icon-btn`: 40 × 40 round, icon in fg-2.
+/// `.icon-btn`: 40 × 40 round, icon in fg-2; [glass]: on a Liquid Glass disc (buttons that float over
+/// the page or the lacquer).
 struct IconBtn: View {
     let icon: String
     let label: String
     var tint: Color? = nil
     var iconSize: CGFloat = 18
+    var glass: IconGlass = .none
     let action: () -> Void
     @Environment(\.colors) private var c
 
@@ -157,9 +159,10 @@ struct IconBtn: View {
                 .font(.system(size: iconSize, weight: .medium))
                 .foregroundStyle(tint ?? c.fg2)
                 .frame(width: 40, height: 40)
+                .glassCircle(glass, line: c.line)
                 .contentShape(Circle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressSpring(scale: 0.9))
         .accessibilityLabel(label)
     }
 }
@@ -182,7 +185,7 @@ struct Chip: View {
             .background(Capsule().fill(c.surface))
             .webShadow(c.shadowTint)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressSpring(scale: 0.94))
     }
 }
 
@@ -203,6 +206,164 @@ struct SoftButton: View {
             .padding(.horizontal, 12).padding(.vertical, 6)
             .background(RoundedRectangle(cornerRadius: 12).fill(c.brandSoft))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressSpring(scale: 0.94))
+    }
+}
+
+// MARK: - Motion and shapes (Android's Material 3 Expressive pass, 2026-11-29)
+
+/// Springs as Android's: spatial (position, size) and effects (colour, opacity).
+extension Animation {
+    static let spatial = Animation.spring(response: 0.42, dampingFraction: 0.72)
+    static let effects = Animation.spring(response: 0.3, dampingFraction: 1)
+}
+
+/// A button that shrinks a little while pressed and springs back (Android's pressSpring).
+struct PressSpring: ButtonStyle {
+    var scale: CGFloat = 0.94
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? scale : 1)
+            .animation(.spring(response: 0.28, dampingFraction: 0.5), value: configuration.isPressed)
+    }
+}
+
+/// A rounded rectangle whose corners are [percent] of its shorter side, animatable: selected cells
+/// morph from a rounded square (25) to a circle (50), as Android's toggleShape.
+struct MorphRect: InsettableShape {
+    var percent: CGFloat
+    var inset: CGFloat = 0
+
+    var animatableData: CGFloat {
+        get { percent }
+        set { percent = newValue }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        let r = rect.insetBy(dx: inset, dy: inset)
+        return Path(roundedRect: r, cornerRadius: min(r.width, r.height) * percent / 100, style: .continuous)
+    }
+
+    func inset(by amount: CGFloat) -> MorphRect {
+        var s = self
+        s.inset += amount
+        return s
+    }
+}
+
+extension View {
+    /// Liquid Glass in [shape] on iOS 26 (interactive: it reacts to touches); before, a thin material
+    /// with a hairline, so the bar still floats over the content.
+    @ViewBuilder func glassBackground<S: Shape>(in shape: S, line: Color) -> some View {
+        if #available(iOS 26, *) {
+            glassEffect(.regular.interactive(), in: shape)
+        } else {
+            background(shape.fill(.ultraThinMaterial)).overlay(shape.stroke(line, lineWidth: 1))
+        }
+    }
+}
+
+/// The disc behind a round button: none, regular glass (over the page) or clear glass (over the
+/// lacquer, which should show through).
+enum IconGlass { case none, regular, clear }
+
+extension View {
+    /// [kind] of glass in a circle on iOS 26. Before: [fallback] if given, else a thin material (regular)
+    /// or a faint white disc (clear), each with a hairline.
+    @ViewBuilder func glassCircle(_ kind: IconGlass, line: Color, fallback: Color? = nil) -> some View {
+        switch kind {
+        case .none:
+            self
+        case .regular:
+            if #available(iOS 26, *) {
+                glassEffect(.regular.interactive(), in: Circle())
+            } else if let fallback {
+                background(Circle().fill(fallback))
+            } else {
+                background(Circle().fill(.ultraThinMaterial)).overlay(Circle().stroke(line, lineWidth: 1))
+            }
+        case .clear:
+            if #available(iOS 26, *) {
+                glassEffect(.clear.interactive(), in: Circle())
+            } else {
+                background(Circle().fill(.white.opacity(0.12))).overlay(Circle().stroke(.white.opacity(0.18), lineWidth: 1))
+            }
+        }
+    }
+
+    /// The app's bottom sheets: the system's Liquid Glass sheet on iOS 26 (its own background and
+    /// corners); before, the surface colour with 28 pt corners.
+    @ViewBuilder func sheetSurface(_ c: LichAmColors) -> some View {
+        if #available(iOS 26, *) {
+            self
+        } else {
+            presentationBackground(c.surface).presentationCornerRadius(28)
+        }
+    }
+
+    /// [color] behind the view before iOS 26 only (on iOS 26 the glass sheet behind it shows).
+    @ViewBuilder func backgroundBeforeGlass(_ color: Color) -> some View {
+        if #available(iOS 26, *) { self } else { background(color) }
+    }
+}
+
+/// Glass shapes that sit together (the floating bar and the logo button): on iOS 26 one container,
+/// so they are drawn as one layer of glass and blend when they come within [spacing].
+struct GlassGroup<Content: View>: View {
+    var spacing: CGFloat = 0
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        if #available(iOS 26, *) {
+            GlassEffectContainer(spacing: spacing) { content }
+        } else {
+            content
+        }
+    }
+}
+
+/// Choices side by side on a track, the chosen one on a thumb that slides to it with a spring
+/// (Android's ChoiceGroup). [label] names each choice for VoiceOver; [id] its accessibility id.
+struct ChoiceGroup<T: Hashable, Item: View>: View {
+    let options: [T]
+    let selected: T?
+    let onSelect: (T) -> Void
+    var corner: CGFloat = 12
+    var track: Color? = nil
+    var thumb: Color? = nil
+    var thumbShadow = true
+    let label: (T) -> String
+    var id: (T) -> String? = { _ in nil }
+    @ViewBuilder let item: (T, Bool) -> Item
+    @Namespace private var ns
+    @Environment(\.colors) private var c
+
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach(options, id: \.self) { o in
+                let active = o == selected
+                Button { withAnimation(.spatial) { onSelect(o) } } label: {
+                    item(o, active)
+                        .frame(maxWidth: .infinity)
+                        .background {
+                            if active {
+                                RoundedRectangle(cornerRadius: max(corner - 4, 4), style: .continuous)
+                                    .fill(thumb ?? c.surface)
+                                    .webShadow(thumbShadow ? c.shadowTint : .clear)
+                                    .matchedGeometryEffect(id: "thumb", in: ns)
+                            }
+                        }
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(PressSpring(scale: 0.92))
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(label(o))
+                .accessibilityAddTraits(active ? [.isButton, .isSelected] : .isButton)
+                .accessibilityIdentifier(id(o) ?? "")
+            }
+        }
+        .padding(4)
+        .background(RoundedRectangle(cornerRadius: corner, style: .continuous).fill(track ?? c.surface2))
     }
 }

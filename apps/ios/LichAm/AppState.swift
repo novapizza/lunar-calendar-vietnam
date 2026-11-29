@@ -5,6 +5,14 @@ import LunarCore
 
 enum Tab: String, CaseIterable { case today = "TODAY", calendar = "CALENDAR", events = "EVENTS", tools = "TOOLS" }
 enum ThemePref: String, CaseIterable { case system = "SYSTEM", light = "LIGHT", dark = "DARK" }
+/// The Lịch tháng widget's background (Android's WidgetBg): the theme's card, a colour, or clear under a scrim.
+enum WidgetBg: String, CaseIterable { case theme = "THEME", color = "COLOR", clear = "CLEAR" }
+
+/// Colours offered for the Lịch tháng widget, as Android's WIDGET_COLORS (ARGB): light ones first, then dark; no reds.
+let widgetColors: [(name: String, argb: UInt32)] = [
+    ("Trắng", 0xFFFF_FFFF), ("Kem", 0xFFFA_F3E3), ("Hồng phấn", 0xFFF8_E1DC), ("Xanh trời", 0xFFDC_E8F5),
+    ("Xanh bạc hà", 0xFFDD_EFE6), ("Đen", 0xFF14_1414), ("Xanh đêm", 0xFF1C_2541), ("Xanh rêu", 0xFF23_392E),
+]
 
 /// Popups ("sheets"), as Android's SheetKind (the month picker is the Calendar's own sheet).
 enum SheetKind: String, Identifiable {
@@ -61,7 +69,7 @@ enum Store {
         (decode([LunarEvent].self, d.string(forKey: "builtinReminders")) ?? []).filter { $0.ref != nil }
     }
 
-    static let keys = ["lunarEvents", "builtinReminders", "lunarPresets", "userBirthDate", "accent", "theme", "userNotes"]
+    static let keys = ["lunarEvents", "builtinReminders", "lunarPresets", "userBirthDate", "accent", "theme", "userNotes", "widgetBg", "widgetBgColor", "widgetBgScrim"]
 
     /// Removes everything the app stored (UI tests only).
     static func reset(_ d: UserDefaults = defaults) { keys.forEach(d.removeObject(forKey:)) }
@@ -107,6 +115,10 @@ final class AppState {
     private(set) var birthDate: SolarDate?
     private(set) var accentPref: AccentPref
     private(set) var themePref: ThemePref
+    /// Lịch tháng widget: background kind, its colour (ARGB, for COLOR), scrim opacity 0-1 (for CLEAR). Android's keys.
+    private(set) var widgetBg: WidgetBg
+    private(set) var widgetBgColor: UInt32
+    private(set) var widgetBgScrim: Double
 
     init(defaults: UserDefaults = Store.defaults) {
         self.defaults = defaults
@@ -119,6 +131,9 @@ final class AppState {
         birthDate = defaults.string(forKey: "userBirthDate").flatMap(SolarDate.parse)
         accentPref = defaults.string(forKey: "accent").flatMap(AccentPref.init(rawValue:)) ?? .banMenh
         themePref = defaults.string(forKey: "theme").flatMap(ThemePref.init(rawValue:)) ?? .system
+        widgetBg = defaults.string(forKey: "widgetBg").flatMap(WidgetBg.init(rawValue:)) ?? .theme
+        widgetBgColor = defaults.string(forKey: "widgetBgColor").flatMap { UInt32($0, radix: 16) } ?? widgetColors[0].argb
+        widgetBgScrim = defaults.string(forKey: "widgetBgScrim").flatMap(Double.init).map { min(max($0, 0), 1) } ?? 0.30
     }
 
     var menh: Menh? { birthDate.flatMap(MenhCalc.ofBirthDate) }
@@ -279,6 +294,23 @@ final class AppState {
     func updateTheme(_ p: ThemePref) {
         themePref = p
         save("theme", p.rawValue)
+    }
+
+    func updateWidgetBg(_ bg: WidgetBg) {
+        widgetBg = bg
+        save("widgetBg", bg.rawValue)
+    }
+
+    func updateWidgetBgColor(_ argb: UInt32) {
+        widgetBgColor = argb
+        save("widgetBgColor", String(format: "%08X", argb))
+    }
+
+    /// The scrim while the slider moves ([done] false: shown here only), saved when let go, so the
+    /// widgets reload once.
+    func updateWidgetBgScrim(_ value: Double, done: Bool) {
+        widgetBgScrim = min(max(value, 0), 1)
+        if done { save("widgetBgScrim", String(widgetBgScrim)) }
     }
 
     /// The binding's theme button: Theo máy → Sáng → Tối → Theo máy.
