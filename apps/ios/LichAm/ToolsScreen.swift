@@ -212,7 +212,7 @@ private struct ThemeRow: View {
 }
 
 /// Nền tiện ích Lịch tháng (user, 2026-11-29, as Android 0.1.17): the theme's card, a colour from
-/// widgetColors, or clear with a scrim (30 % by default). The widgets reload at each change.
+/// widgetColors (no Trong suốt on iOS: see WidgetBg). The widgets reload at each change.
 private struct WidgetBgRow: View {
     @Environment(AppState.self) private var state
     @Environment(\.colors) private var c
@@ -221,7 +221,7 @@ private struct WidgetBgRow: View {
         VStack(alignment: .leading, spacing: 0) {
             Text("Nền tiện ích Lịch tháng").font(AppFont.sans(14, .semibold)).foregroundStyle(c.fg)
             Text("Tiện ích trên màn hình chính").font(AppFont.sans(12)).foregroundStyle(c.fg2)
-            let opts: [(WidgetBg, String, String)] = [(.theme, "Theo giao diện", "circle.lefthalf.filled"), (.color, "Màu", "paintpalette"), (.clear, "Trong suốt", "drop")]
+            let opts: [(WidgetBg, String, String)] = [(.theme, "Theo giao diện", "circle.lefthalf.filled"), (.color, "Màu", "paintpalette")]
             ChoiceGroup(options: opts.map(\.0), selected: state.widgetBg, onSelect: { state.updateWidgetBg($0) },
                         label: { b in opts.first { $0.0 == b }!.1 }, id: { "widgetbg-\($0.rawValue.lowercased())" }) { bg, active in
                 let o = opts.first { $0.0 == bg }!
@@ -245,24 +245,14 @@ private struct WidgetBgRow: View {
                 .padding(.top, 12)
                 .transition(.opacity.combined(with: .move(edge: .top)))
             }
-            if state.widgetBg == .clear {
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack {
-                        Text("Độ mờ nền").font(AppFont.sans(13)).foregroundStyle(c.fg2)
-                        Spacer()
-                        Text("\(Int((state.widgetBgScrim * 100).rounded()))%").font(AppFont.sans(13, .semibold)).foregroundStyle(c.fg)
-                    }
-                    Slider(value: Binding(get: { state.widgetBgScrim }, set: { state.updateWidgetBgScrim($0, done: false) }),
-                           in: 0...1, step: 0.05) { editing in
-                        if !editing { state.updateWidgetBgScrim(state.widgetBgScrim, done: true) }
-                    }
-                    .tint(c.brand)
-                    .accessibilityLabel("Độ mờ nền tiện ích")
-                    .accessibilityIdentifier("widgetbg-scrim")
-                    Text("0% là không nền.").font(AppFont.sans(12)).foregroundStyle(c.fg2)
-                }
-                .padding(.top, 12)
-                .transition(.opacity.combined(with: .move(edge: .top)))
+            // Clear widgets are the home screen's own style on iOS 26 (Tùy chỉnh → Trong); an app's
+            // semi-transparent background shows an opaque base, not the wallpaper.
+            if #available(iOS 26, *) {
+                Text("Muốn tiện ích trong suốt: giữ màn hình chính, chọn Sửa → Tùy chỉnh → Trong.")
+                    .font(AppFont.sans(12)).foregroundStyle(c.fg2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 10)
+                    .accessibilityIdentifier("widgetbg-clear-hint")
             }
         }
         .padding(.horizontal, 16).padding(.vertical, 12)

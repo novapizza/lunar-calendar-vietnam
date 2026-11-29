@@ -13,11 +13,10 @@ struct WidgetSettings {
     let palette: MenhElement
     /// "SYSTEM", "LIGHT" or "DARK" (the app's Giao diện).
     let theme: String
-    /// Lịch tháng's background: "THEME", "COLOR" or "CLEAR" (Tiện ích → Nền tiện ích Lịch tháng), its
-    /// colour (0xAARRGGBB) and the scrim's opacity.
+    /// Lịch tháng's background: "THEME" or "COLOR" (Tiện ích → Nền tiện ích Lịch tháng; anything else
+    /// is the theme's) and its colour (0xAARRGGBB).
     var bg = "THEME"
     var bgColor: UInt32 = 0xFFFF_FFFF
-    var bgScrim = 0.30
 
     static func read() -> WidgetSettings {
         let d = UserDefaults(suiteName: "group.com.coding4pizza.lunar") ?? .standard
@@ -27,8 +26,7 @@ struct WidgetSettings {
         let accent = d.string(forKey: "accent").flatMap(AccentPref.init(rawValue:)) ?? .banMenh
         return WidgetSettings(personal: personal, userChi: menh?.chi, palette: MenhCalc.paletteFor(menh, accent),
                               theme: d.string(forKey: "theme") ?? "SYSTEM", bg: d.string(forKey: "widgetBg") ?? "THEME",
-                              bgColor: d.string(forKey: "widgetBgColor").flatMap { UInt32($0, radix: 16) } ?? 0xFFFF_FFFF,
-                              bgScrim: d.string(forKey: "widgetBgScrim").flatMap(Double.init).map { min(max($0, 0), 1) } ?? 0.30)
+                              bgColor: d.string(forKey: "widgetBgColor").flatMap { UInt32($0, radix: 16) } ?? 0xFFFF_FFFF)
     }
 }
 
@@ -59,9 +57,8 @@ struct DayProvider: TimelineProvider {
 }
 
 /// The app's colours: its palette, light or dark as its Giao diện says (Theo máy = the system's).
-/// [month]: Lịch tháng's background decides instead when it is not the theme's: on a colour, dark
-/// text on a light one (luminance 0.18, as Android); clear, light or dark with the system (an app
-/// cannot read the home screen's wallpaper on iOS).
+/// [month]: on a colour (Lịch tháng's background), dark text on a light one (luminance 0.18, as
+/// Android).
 private struct Themed<Content: View>: View {
     let settings: WidgetSettings
     var month = false
@@ -71,7 +68,6 @@ private struct Themed<Content: View>: View {
     var body: some View {
         let dark = switch month ? settings.bg : "THEME" {
         case "COLOR": Color.luminance(argb: settings.bgColor) < 0.18
-        case "CLEAR": scheme == .dark
         default: settings.theme == "DARK" || (settings.theme != "LIGHT" && scheme == .dark)
         }
         content().environment(\.colors, LichAmColors(settings.palette, dark: dark))
@@ -103,7 +99,6 @@ private struct MonthEntryView: View {
             .containerBackground(for: .widget) {
                 switch entry.settings.bg {
                 case "COLOR": Color(argb: entry.settings.bgColor)
-                case "CLEAR": c.bg.opacity(entry.settings.bgScrim)
                 default: c.surface
                 }
             }

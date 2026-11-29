@@ -126,8 +126,8 @@ final class ToolsUITests: XCTestCase {
         XCTAssertFalse(light.isSelected)
     }
 
-    /// Nền tiện ích Lịch tháng: Màu shows the swatches, Trong suốt the scrim slider at 30 %; the choice
-    /// is kept, and the debug widget gallery draws the month on it.
+    /// Nền tiện ích Lịch tháng: Màu shows the swatches; the choice is kept, and the debug widget gallery
+    /// draws the month on it. No Trong suốt on iOS, a line points to the home screen's own style.
     func testWidgetBackgroundSetting() {
         launch(tab: "tools")
         let color = app.buttons["widgetbg-color"]
@@ -142,17 +142,15 @@ final class ToolsUITests: XCTestCase {
         shot("t-widgetbg-color-gallery")
 
         relaunch(["-ui-open", "com.coding4pizza.lunar://open?tab=tools"])
-        let clear = app.buttons["widgetbg-clear"]
-        for _ in 0..<4 where !clear.isHittable { app.swipeUp() }
-        XCTAssertTrue(color.isSelected, "Màu was kept")
-        clear.tap()
-        let slider = app.sliders["widgetbg-scrim"]
-        XCTAssertTrue(slider.waitForExistence(timeout: 3), "the scrim slider shows for Trong suốt")
-        XCTAssertTrue(app.staticTexts["30%"].exists, "30 % by default")
+        let theme = app.buttons["widgetbg-theme"]
+        for _ in 0..<4 where !theme.isHittable { app.swipeUp() }
         app.swipeUp()
-        shot("t-widgetbg-clear")
-        relaunch(["-ui-widgets", "month", "-ui-open", "com.coding4pizza.lunar://open?d=2026-11-28"])
-        shot("t-widgetbg-clear-gallery")
+        XCTAssertTrue(color.isSelected, "Màu was kept")
+        XCTAssertFalse(app.buttons["widgetbg-clear"].exists, "no Trong suốt on iOS")
+        XCTAssertTrue(app.staticTexts["widgetbg-clear-hint"].exists, "the line about the home screen's clear style")
+        theme.tap()
+        XCTAssertFalse(app.buttons["Xanh đêm"].waitForExistence(timeout: 1), "no swatches for Theo giao diện")
+        shot("t-widgetbg-theme")
     }
 
     /// The app again with [args] and the store as it is (no -ui-reset).
