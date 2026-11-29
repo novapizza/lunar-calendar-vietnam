@@ -4,7 +4,5 @@
     <string name="widget_today_name">Tờ lịch hôm nay</string>
     <string name="widget_today_desc">Ngày dương, ngày âm, can chi và ngày lễ của hôm nay. Có thể đổi kích thước.</string>
     <string name="widget_month_name">Lịch tháng</string>
-    <string name="widget_month_desc">Lịch tháng này, có ngày âm. Có thể đổi kích thước.</string>
-    <string name="widget_month_clear_name">Lịch tháng (trong suốt)</string>
-    <string name="widget_month_clear_desc">Lịch tháng không nền, nằm thẳng trên hình nền. Chữ sáng hoặc tối theo hình nền.</string>
+    <string name="widget_month_desc">Lịch tháng này, có ngày âm. Có thể đổi kích thước; đổi nền trong Tiện ích của app.</string>
 </resources>

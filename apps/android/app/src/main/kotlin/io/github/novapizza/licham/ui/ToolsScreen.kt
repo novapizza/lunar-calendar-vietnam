@@ -1,5 +1,20 @@
 package io.github.novapizza.licham.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.material.icons.outlined.Contrast
+import androidx.compose.material.icons.outlined.Opacity
+import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import io.github.novapizza.licham.WidgetBg
+import kotlin.math.roundToInt
 import androidx.compose.runtime.getValue
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.animateDpAsState
@@ -86,6 +101,8 @@ fun ToolsScreen(state: AppState, wide: Boolean) {
             AccentRow(state)
             Divider()
             ThemeRow(state)
+            Divider()
+            WidgetBgRow(state)
         }
         Card(padding = 0.dp) {
             ToolRow(Icons.Outlined.Info, "Thông tin ứng dụng", "Cách tính âm lịch, ngày tốt xấu, xung tuổi") { state.sheet = SheetKind.ABOUT }
@@ -205,4 +222,73 @@ private fun ThemeRow(state: AppState) {
             }
         }
     }
+}
+
+/**
+ * Nền tiện ích Lịch tháng (user, 2026-11-29): the theme's card (light / dark with the theme), a
+ * colour from WIDGET_COLORS, or clear on the wallpaper with a scrim (30 % by default). The widget
+ * redraws at each change.
+ */
+@Composable
+private fun WidgetBgRow(state: AppState) {
+    val c = LocalLichAmColors.current
+    Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+        Text("Nền tiện ích Lịch tháng", color = c.fg, fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold)
+        Text("Tiện ích trên màn hình chính", color = c.fg2, fontSize = 12.sp, lineHeight = 16.sp)
+        VSpace(8.dp)
+        val options = listOf(
+            Triple(WidgetBg.THEME, "Theo giao diện", Icons.Outlined.Contrast),
+            Triple(WidgetBg.COLOR, "Màu", Icons.Outlined.Palette),
+            Triple(WidgetBg.CLEAR, "Trong suốt", Icons.Outlined.Opacity),
+        )
+        ChoiceGroup(options, options.first { it.first == state.widgetBg }, { state.updateWidgetBg(it.first) }, corner = 24.dp) { (_, label, icon), active ->
+            val fg by animateColorAsState(if (active) c.brand else c.fg2, label = "widgetBgFg")
+            Column(
+                Modifier.padding(horizontal = 4.dp, vertical = 10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Icon(icon, null, Modifier.size(18.dp), tint = fg)
+                Text(label, color = fg, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            }
+        }
+        AnimatedVisibility(state.widgetBg == WidgetBg.COLOR) {
+            Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                AppState.WIDGET_COLORS.forEach { (name, argb) -> ColorSwatch(name, Color(argb), argb == state.widgetBgColor) { state.updateWidgetBgColor(argb) } }
+            }
+        }
+        AnimatedVisibility(state.widgetBg == WidgetBg.CLEAR) {
+            Column(Modifier.padding(top = 12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Độ mờ nền", color = c.fg2, fontSize = 13.sp, lineHeight = 16.sp, modifier = Modifier.weight(1f))
+                    Text("${(state.widgetBgScrim * 100).roundToInt()}%", color = c.fg, fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold)
+                }
+                Slider(
+                    value = state.widgetBgScrim,
+                    onValueChange = { state.updateWidgetBgScrim((it * 20).roundToInt() / 20f, done = false) },
+                    onValueChangeFinished = { state.updateWidgetBgScrim(state.widgetBgScrim, done = true) },
+                    valueRange = 0f..1f,
+                    steps = 19,
+                    colors = SliderDefaults.colors(
+                        thumbColor = c.brand, activeTrackColor = c.brand, inactiveTrackColor = c.surface2,
+                        activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent,
+                    ),
+                    modifier = Modifier.semantics { contentDescription = "Độ mờ nền tiện ích" },
+                )
+                Text("0% là không nền. Chữ sáng hoặc tối theo hình nền.", color = c.fg2, fontSize = 12.sp, lineHeight = 16.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ColorSwatch(name: String, color: Color, active: Boolean, onClick: () -> Unit) {
+    val c = LocalLichAmColors.current
+    val interaction = remember { MutableInteractionSource() }
+    val ring by animateColorAsState(if (active) c.brand else Color.Transparent, label = "swatchRing")
+    Box(
+        Modifier.size(34.dp).pressSpring(interaction, 0.88f).clip(Pill).border(2.dp, ring, Pill).padding(4.dp)
+            .clip(Pill).background(color).border(1.dp, c.line, Pill)
+            .clickable(interaction, indication = null, role = Role.RadioButton, onClickLabel = name, onClick = onClick)
+            .semantics { contentDescription = name; selected = active },
+    )
 }
