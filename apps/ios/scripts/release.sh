@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Archives the iOS app and uploads it to App Store Connect, where it shows in TestFlight and can be
 # sent for review. On a Mac with Xcode and XcodeGen, from anywhere in the repository:
-#   TEAM_ID=ABCDE12345 apps/ios/scripts/release.sh
+#   apps/ios/scripts/release.sh
 #
-# TEAM_ID   the Apple Developer team (developer.apple.com → Account → Membership details); not
-#           needed once DEVELOPMENT_TEAM is set in project.yml.
+# TEAM_ID   the Apple Developer team (developer.apple.com → Account → Membership details); by
+#           default DEVELOPMENT_TEAM in project.yml. Set it only to sign with another team.
 # BUILD     the build number; by default the commit count of HEAD, which rises with every commit
 #           (App Store Connect takes each build number once per version). The version itself is
 #           MARKETING_VERSION in project.yml.
