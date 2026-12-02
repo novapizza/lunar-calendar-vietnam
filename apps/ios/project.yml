@@ -18,10 +18,10 @@ settings:
     MARKETING_VERSION: "0.1.0"
     CURRENT_PROJECT_VERSION: "1"
     # Signing for devices, TestFlight and the App Store: automatic, with the Apple Developer team.
-    # The team id is not secret (it is in every signed app): once the team exists, put it here so
-    # Xcode's own Archive works too; until then scripts/release.sh takes it as TEAM_ID.
+    # The team id is not secret (it is in every signed app); with it here Xcode's own Archive works
+    # too. TEAM_ID for scripts/release.sh overrides it.
     CODE_SIGN_STYLE: Automatic
-    # DEVELOPMENT_TEAM: ABCDE12345
+    DEVELOPMENT_TEAM: YACNT57WJG
 targets:
   LichAm:
     type: application
