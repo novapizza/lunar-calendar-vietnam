@@ -66,7 +66,13 @@ Once, outside the repository (the account holder):
    Vietnamese). Its name must not be taken on the App Store.
 4. The team id is in `project.yml` (`DEVELOPMENT_TEAM` under `settings`): `6X8G2M6GWF`.
 
-Each release, on the Mac:
+Each release, without a Mac: push a tag `ios-vX.Y.Z` and approve the run.
+`.github/workflows/ios-release.yml` builds on a GitHub macOS runner. Its header lists the
+`appstore-release` secrets: a distribution certificate (.p12) and an App Store Connect API key. It
+signs manually: `asc_profiles.py` reuses or creates the App Store profiles. Then it uploads to App
+Store Connect. Pull requests that touch the app get an unsigned Release archive.
+
+Or on a Mac:
 
 ```
 apps/ios/scripts/release.sh
@@ -75,8 +81,8 @@ apps/ios/scripts/appstore-screenshots.sh     # when the screens changed
 
 `release.sh` regenerates the project, archives Release with the commit count as the build
 number, and uploads; the build shows in TestFlight once Apple has processed it. `MODE=export`
-writes the .ipa instead, `MODE=check` archives without signing. For CI, an App Store Connect API
-key (`ASC_KEY_PATH`, `ASC_KEY_ID`, `ASC_ISSUER_ID`) replaces the Xcode account.
+writes the .ipa instead, `MODE=check` archives without signing. An App Store Connect API key
+(`ASC_KEY_PATH`, `ASC_KEY_ID`, `ASC_ISSUER_ID`) can replace the Xcode account.
 
 `appstore-screenshots.sh` writes `apps/ios/build/appstore-screenshots/{iphone,ipad}/`: Hôm nay,
 Lịch, Sự kiện, Tiện ích, Hôm nay dark, and the two widgets (debug gallery), on Mồng 1 Tết Đinh

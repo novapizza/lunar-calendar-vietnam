@@ -6,10 +6,13 @@
 # TEAM_ID   the Apple Developer team (developer.apple.com → Account → Membership details); by
 #           default DEVELOPMENT_TEAM in project.yml. Set it only to sign with another team.
 # BUILD     the build number; by default the commit count of HEAD, which rises with every commit
-#           (App Store Connect takes each build number once per version). The version itself is
-#           MARKETING_VERSION in project.yml.
+#           (App Store Connect takes each build number once per version).
+# VERSION   the version (X.Y.Z); by default MARKETING_VERSION in project.yml. The CI sets it from the tag.
 # Signing and upload use the Apple ID signed in to Xcode (Xcode → Settings → Accounts), or an App
-# Store Connect API key (for CI): ASC_KEY_PATH=…/AuthKey_XXXX.p8 ASC_KEY_ID=XXXX ASC_ISSUER_ID=<uuid>.
+# Store Connect API key: ASC_KEY_PATH=…/AuthKey_XXXX.p8 ASC_KEY_ID=XXXX ASC_ISSUER_ID=<uuid>.
+# PROFILE_APP, PROFILE_WIDGET  names of installed App Store provisioning profiles of the app and the
+#           widget: sign manually with the Apple Distribution identity in the keychain instead of
+#           automatically (the CI, .github/workflows/ios-release.yml, which has no Xcode account).
 # MODE      upload (default) | export: the signed .ipa in build/release/, not uploaded |
 #           check: a Release archive without signing (no team, no account), to see that it builds
 #           and what goes into it.
@@ -32,11 +35,34 @@ if [ -n "${ASC_KEY_PATH:-}" ]; then
 fi
 TEAM=()
 [ -n "${TEAM_ID:-}" ] && TEAM=(DEVELOPMENT_TEAM="$TEAM_ID")
+VERSION_SETTING=()
+[ -n "${VERSION:-}" ] && VERSION_SETTING=(MARKETING_VERSION="$VERSION")
+
+# Automatic signing (Xcode account or API key), or manual signing with the named profiles.
+# Command-line settings reach every target, the LunarCore package's too, hence one profile specifier
+# that expands per target: empty for the package, which takes no profile.
+SIGN=(-allowProvisioningUpdates ${TEAM[@]+"${TEAM[@]}"} ${AUTH[@]+"${AUTH[@]}"})
+EXPORT=(-allowProvisioningUpdates)
+SIGNING_STYLE="<key>signingStyle</key><string>automatic</string>"
+if [ -n "${PROFILE_APP:-}" ]; then
+  : "${PROFILE_WIDGET:?PROFILE_WIDGET is needed with PROFILE_APP}"
+  SIGN=(${TEAM[@]+"${TEAM[@]}"} CODE_SIGN_STYLE=Manual "CODE_SIGN_IDENTITY=Apple Distribution"
+        'PROVISIONING_PROFILE_SPECIFIER=$(LICHAM_PROFILE_$(TARGET_NAME))'
+        "LICHAM_PROFILE_LichAm=$PROFILE_APP" "LICHAM_PROFILE_LichAmWidget=$PROFILE_WIDGET")
+  EXPORT=()
+  SIGNING_STYLE="<key>signingStyle</key><string>manual</string>
+  <key>signingCertificate</key><string>Apple Distribution</string>
+  <key>provisioningProfiles</key>
+  <dict>
+    <key>com.coding4pizza.lunar</key><string>$PROFILE_APP</string>
+    <key>com.coding4pizza.lunar.widget</key><string>$PROFILE_WIDGET</string>
+  </dict>"
+fi
 
 archive() {
   xcodebuild archive -project LichAm.xcodeproj -scheme LichAm -configuration Release \
     -destination 'generic/platform=iOS' -archivePath "$ARCHIVE" CURRENT_PROJECT_VERSION="$BUILD" \
-    "$@" -quiet
+    ${VERSION_SETTING[@]+"${VERSION_SETTING[@]}"} "$@" -quiet
 }
 
 summary() {
@@ -52,7 +78,7 @@ if [ "$MODE" = check ]; then
   exit 0
 fi
 
-archive -allowProvisioningUpdates ${TEAM[@]+"${TEAM[@]}"} ${AUTH[@]+"${AUTH[@]}"}
+archive "${SIGN[@]}"
 summary
 
 DESTINATION=upload
@@ -64,7 +90,7 @@ cat > "$OUT/ExportOptions.plist" <<EOF
 <dict>
   <key>method</key><string>app-store-connect</string>
   <key>destination</key><string>$DESTINATION</string>
-  <key>signingStyle</key><string>automatic</string>
+  $SIGNING_STYLE
   ${TEAM_ID:+<key>teamID</key><string>$TEAM_ID</string>}
   <key>manageAppVersionAndBuildNumber</key><false/>
   <key>uploadSymbols</key><true/>
@@ -72,7 +98,7 @@ cat > "$OUT/ExportOptions.plist" <<EOF
 </plist>
 EOF
 xcodebuild -exportArchive -archivePath "$ARCHIVE" -exportPath "$OUT" \
-  -exportOptionsPlist "$OUT/ExportOptions.plist" -allowProvisioningUpdates ${AUTH[@]+"${AUTH[@]}"}
+  -exportOptionsPlist "$OUT/ExportOptions.plist" ${EXPORT[@]+"${EXPORT[@]}"} ${AUTH[@]+"${AUTH[@]}"}
 
 if [ "$DESTINATION" = upload ]; then
   echo "Uploaded build $BUILD. It shows in App Store Connect → TestFlight once Apple has processed it."
