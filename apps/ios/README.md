@@ -64,7 +64,7 @@ Once, outside the repository (the account holder):
    `com.coding4pizza.lunar.widget` and the App Group `group.com.coding4pizza.lunar`.
 3. In App Store Connect, create the app (bundle id `com.coding4pizza.lunar`, primary language
    Vietnamese). Its name must not be taken on the App Store.
-4. The team id is in `project.yml` (`DEVELOPMENT_TEAM` under `settings`): `YACNT57WJG`.
+4. The team id is in `project.yml` (`DEVELOPMENT_TEAM` under `settings`): `6X8G2M6GWF`.
 
 Each release, on the Mac:
 

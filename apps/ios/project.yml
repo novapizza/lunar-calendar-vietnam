@@ -21,7 +21,7 @@ settings:
     # The team id is not secret (it is in every signed app); with it here Xcode's own Archive works
     # too. TEAM_ID for scripts/release.sh overrides it.
     CODE_SIGN_STYLE: Automatic
-    DEVELOPMENT_TEAM: YACNT57WJG
+    DEVELOPMENT_TEAM: 6X8G2M6GWF
 targets:
   LichAm:
     type: application
