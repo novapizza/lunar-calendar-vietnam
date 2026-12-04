@@ -64,7 +64,14 @@ private struct Root: View {
             .font(AppFont.sans(16))
             // Reminders: registered again at start and back from the background (the 64 registered
             // ones run out, the time passed), and on a clock or time zone change.
-            .onChange(of: phase, initial: true) { _, p in if p == .active { state.scheduleReminders() } }
+            .onChange(of: phase, initial: true) { _, p in
+                if p == .active {
+                    state.scheduleReminders()
+                    AppIcon.apply(state.palette)
+                }
+            }
+            // The home screen icon takes the main colour as soon as it changes.
+            .onChange(of: state.palette) { _, p in AppIcon.apply(p) }
             .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
                 state.scheduleReminders()
             }
