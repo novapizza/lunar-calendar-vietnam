@@ -24,6 +24,9 @@ struct WidgetGallery: View {
             ForEach(sizes, id: \.0) { family, size in
                 widget(family, day)
                     .frame(width: size.width, height: size.height)
+                    // The container shape stands for the home screen's: the sheet's frame
+                    // (ContainerRelativeShape) follows it as in the real widget.
+                    .containerShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
                     .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
                     .frame(maxWidth: .infinity, alignment: family == .systemSmall ? .leading : .center)
             }

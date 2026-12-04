@@ -15,14 +15,17 @@ private let ringStops: [Gradient.Stop] = [
 /// brass rings, framed by a double gold hairline, the solar day in large gold-foil serif (Sundays
 /// and holidays get a gold seal on the weekday), the lunar date in a gold "moon" beside the can chi.
 ///
-/// The paper turns with iOS's own page curl (UIPageViewController): drag it, or tap the arrows.
-/// Android draws its curl itself (SheetPeel); the plan chose the system curl on iOS.
+/// Turning the paper, as Android: a finger in the bottom 30 % peels it off the pad in any direction
+/// (SheetPeel.swift: the next day); above that a sideways swipe steps a day (left = next), and the
+/// arrows, a swipe and days chosen elsewhere turn it with iOS's own page curl (UIPageViewController).
 struct TearOffSheet: View {
     let now: Date
     /// The pane's height in two-pane layouts: the sheet must fit it (Android's SheetFit).
     var maxHeight: CGFloat? = nil
     @Environment(AppState.self) private var state
     @Environment(\.colors) private var c
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var peel = PeelController()
 
     var body: some View {
         let d = state.selectedDate
@@ -38,15 +41,37 @@ struct TearOffSheet: View {
                 // curl draws the real sheets over it.
                 SheetPage(day: d, now: now, width: width, maxNumber: maxNumber, onPrev: {}, onNext: {})
                     .hidden()
+                    .onGeometryChange(for: CGSize.self) { $0.size } action: { peel.size = $0 }
                     .overlay {
                         PageCurl(day: d, now: now, width: width, maxNumber: maxNumber, colors: c, personal: state.lunarEvents,
-                                 select: { state.selectDate($0) })
+                                 select: { state.selectDate($0) }, takeSilent: { peel.takeSilent() })
+                            // Kept in place under the peel, which draws both days itself.
+                            .opacity(peel.peeking ? 0 : 1)
+                    }
+                    .overlay(alignment: .topLeading) {
+                        if peel.peeking {
+                            PeelScene(controller: peel, day: d, now: now, width: width, maxNumber: maxNumber, personal: state.lunarEvents)
+                        }
+                    }
+                    .overlay {
+                        // The bottom zone that peels; not on the last day of the tables, nor with
+                        // Reduce Motion (then the arrows and the swipe still turn the page).
+                        if !reduceMotion && d.plusDays(1).isInRange {
+                            GeometryReader { g in
+                                PeelPad(controller: peel)
+                                    .frame(height: g.size.height * 0.3)
+                                    .frame(maxHeight: .infinity, alignment: .bottom)
+                            }
+                        }
                     }
             }
             .overlay(alignment: .topLeading) {
-                // Two brass rings over the binding and the paper (18 pt into the paper).
-                Ring().offset(x: width * 0.26, y: 30)
-                Ring().offset(x: width * 0.74 - 9, y: 30)
+                // Two brass rings over the binding and the paper (18 pt into the paper). While the
+                // sheet peels, PeelScene draws them between the flat paper and the curl.
+                if !peel.peeking {
+                    SheetRing().offset(x: width * 0.26, y: 30)
+                    SheetRing().offset(x: width * 0.74 - 9, y: 30)
+                }
             }
             .background(GeometryReader { inner in Color.clear.preference(key: SheetHeight.self, value: inner.size.height) })
         }
@@ -59,6 +84,10 @@ struct TearOffSheet: View {
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { sheetWidth = $0 }
         .webShadow(c.shadowTint, float: true)
+        .onAppear {
+            // Torn off by hand: the next day, shown without the page curl's own turn.
+            peel.onTorn = { [state] in state.selectDate(state.selectedDate.plusDays(1)) }
+        }
     }
 
     @State private var sheetHeight: CGFloat = 520
@@ -112,7 +141,7 @@ private struct SheetBinding: View {
     }
 }
 
-private struct Ring: View {
+struct SheetRing: View {
     var body: some View {
         Capsule()
             .fill(LinearGradient(stops: ringStops, startPoint: .leading, endPoint: .trailing))
@@ -354,8 +383,10 @@ private final class PageHost: UIHostingController<AnyView> {
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
 }
 
-/// UIPageViewController with .pageCurl: dragging the sheet curls it to the next or previous day;
-/// a day chosen elsewhere (arrows, back to today) turns the page too.
+/// UIPageViewController with .pageCurl, turned only by code: a day chosen elsewhere (arrows, back to
+/// today, a sideways swipe on the sheet) curls the page over. Its own finger-driven curl is off: it
+/// turns sideways only and its corner stopped at the sheet's middle when pulled up (user, 2026-12-04);
+/// the bottom zone peels instead (SheetPeel.swift).
 private struct PageCurl: UIViewControllerRepresentable {
     let day: SolarDate
     let now: Date
@@ -364,6 +395,8 @@ private struct PageCurl: UIViewControllerRepresentable {
     let colors: LichAmColors
     let personal: [LunarEvent]
     let select: (SolarDate) -> Void
+    /// True when the day changed by a tear-off: it shows without a turn (the peel showed it).
+    let takeSilent: () -> Bool
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
@@ -373,16 +406,13 @@ private struct PageCurl: UIViewControllerRepresentable {
         pvc.view.backgroundColor = .clear
         pvc.dataSource = context.coordinator
         pvc.delegate = context.coordinator
-        // Only dragging turns the page: the edge taps would fight the arrows on the sheet.
-        pvc.gestureRecognizers.filter { $0 is UITapGestureRecognizer }.forEach { $0.isEnabled = false }
-        // Only sideways drags curl the page; a drag that starts upright scrolls the Today page. The
-        // curl's pan took vertical drags too (UI test 2026-11-27: the page did not move), so its
-        // delegate (the page view controller) gets a front that turns those down.
-        for pan in pvc.gestureRecognizers.compactMap({ $0 as? UIPanGestureRecognizer }) {
-            let front = SidewaysOnly(pan.delegate)
-            context.coordinator.fronts.append(front)
-            pan.delegate = front
-        }
+        // No taps (they would fight the arrows on the sheet) and no drags of its own.
+        pvc.gestureRecognizers.forEach { $0.isEnabled = false }
+        // A sideways swipe steps a day (Android's Modifier.swipe, left = next). Only sideways: a drag
+        // that starts upright scrolls the Today page (UI test 2026-11-27).
+        let swipe = UIPanGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.swiped(_:)))
+        swipe.delegate = context.coordinator.sideways
+        pvc.view.addGestureRecognizer(swipe)
         pvc.setViewControllers([context.coordinator.page(day)], direction: .forward, animated: false)
         context.coordinator.shown = day
         return pvc
@@ -394,7 +424,8 @@ private struct PageCurl: UIViewControllerRepresentable {
         if co.shown != day {
             let forward = day > co.shown
             co.shown = day
-            let animate = !UIAccessibility.isReduceMotionEnabled && abs(day.jd - (co.visible(pvc)?.jd ?? day.jd)) <= 31
+            let silent = takeSilent()
+            let animate = !silent && !UIAccessibility.isReduceMotionEnabled && abs(day.jd - (co.visible(pvc)?.jd ?? day.jd)) <= 31
             pvc.setViewControllers([co.page(day)], direction: forward ? .forward : .reverse, animated: animate)
         } else if let host = pvc.viewControllers?.first as? PageHost {
             // Clock, theme or events changed: redraw the sheet on show.
@@ -403,8 +434,8 @@ private struct PageCurl: UIViewControllerRepresentable {
     }
 
     final class Coordinator: NSObject, UIPageViewControllerDataSource, UIPageViewControllerDelegate {
-        /// The delegate fronts of the curl's pans (a gesture recognizer holds its delegate weakly).
-        var fronts: [SidewaysOnly] = []
+        /// The swipe's delegate (a gesture recognizer holds its delegate weakly).
+        let sideways = SidewaysOnly(nil)
 
         var parent: PageCurl
         var shown: SolarDate
@@ -412,6 +443,14 @@ private struct PageCurl: UIViewControllerRepresentable {
         init(_ parent: PageCurl) {
             self.parent = parent
             shown = parent.day
+        }
+
+        /// A sideways swipe of 50 pt, or a quick flick: left = the next day, right = the one before.
+        @objc func swiped(_ g: UIPanGestureRecognizer) {
+            guard g.state == .ended else { return }
+            let dx = g.translation(in: g.view).x, vx = g.velocity(in: g.view).x
+            guard abs(dx) > 50 || (abs(vx) > 500 && abs(dx) > 12) else { return }
+            parent.select(shown.plusDays(dx < 0 ? 1 : -1))
         }
 
         func visible(_ pvc: UIPageViewController) -> SolarDate? { (pvc.viewControllers?.first as? PageHost)?.day }
