@@ -83,7 +83,10 @@ private struct SheetEntryView: View {
         let name = DayInfo.orNil(entry.day).flatMap { sheetName($0, entry.settings.personal) }
         SheetWidgetView(day: entry.day, name: name, family: family)
             .widgetURL(widgetLink("today"))
-            .containerBackground(for: .widget) { SheetPaper() }
+            // The palette is handed to the paper: the container background is drawn apart from the
+            // content, and the lacquer stayed Hỏa's red whatever the app's main colour (user,
+            // 2026-12-04). Lịch tháng's background takes its colour from c already.
+            .containerBackground(for: .widget) { SheetPaper().environment(\.colors, c) }
     }
 }
 

@@ -77,6 +77,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.coding4pizza.lunar
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        # The icon follows the main colour (AppIcon.swift): Hỏa is AppIcon, the others alternates.
+        ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: AppIcon-Kim AppIcon-Thuy AppIcon-Moc AppIcon-Tho
         TARGETED_DEVICE_FAMILY: "1,2"
   # Taps and swipes on a simulator: xcodebuild test -scheme LichAm -destination 'platform=iOS Simulator,…'.
   LichAmUITests:
