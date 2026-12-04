@@ -22,6 +22,8 @@ struct TodayScreen: View {
                         }
                         .padding(.top, 32)
                         .frame(width: (geo.size.width - 48 - 24) * 1.15 / 2.15)
+                        // The peeled paper may leave the sheet: over the cards, not under them.
+                        .zIndex(1)
                         ScrollView {
                             VStack(spacing: 16) { dayCards(now) }
                                 .padding(EdgeInsets(top: 32, leading: 0, bottom: 40, trailing: 0))
@@ -33,7 +35,7 @@ struct TodayScreen: View {
             } else {
                 ScrollView {
                     VStack(spacing: 16) {
-                        TearOffSheet(now: now)
+                        TearOffSheet(now: now).zIndex(1)
                         dayCards(now)
                     }
                     .padding(EdgeInsets(top: 16, leading: 16, bottom: 40, trailing: 16))

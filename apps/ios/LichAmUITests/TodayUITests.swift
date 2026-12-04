@@ -86,11 +86,24 @@ final class TodayUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Tiện ích"].waitForExistence(timeout: 3))
     }
 
-    /// A vertical drag that starts on the sheet scrolls the page too (only sideways drags curl it).
+    /// A finger on the sheet's bottom zone peels it off in any direction: pulled up, the next day.
+    func testPeelTearsOffTheSheet() {
+        XCTAssertTrue(sheetDay.waitForExistence(timeout: 5))
+        // The clock line ("GIỜ … · hh:mm") sits in the bottom 30 % of the paper.
+        let clock = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'GIỜ '")).firstMatch
+        XCTAssertTrue(clock.waitForExistence(timeout: 3))
+        let start = clock.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: -40, dy: -320)), withVelocity: .fast, thenHoldForDuration: 0)
+        waitForDay(1)
+        shot("3b-peeled")
+    }
+
+    /// A vertical drag that starts on the sheet above its bottom zone scrolls the page (only sideways
+    /// drags turn it there; the bottom zone peels).
     func testDragOnTheSheetScrolls() throws {
         try XCTSkipIf(UIDevice.current.userInterfaceIdiom == .pad, "one column only: on iPad the sheet stays put (TabletUITests)")
         XCTAssertTrue(sheetDay.waitForExistence(timeout: 5))
-        let moved = scrollUp(from: 0.5)
+        let moved = scrollUp(from: 0.35)
         shot("7-drag-on-sheet")
         XCTAssertGreaterThan(moved, 100, "dragging up on the sheet did not scroll (moved \(moved))")
         waitForDay(0)

@@ -76,9 +76,11 @@ struct SheetWidgetView: View {
             default: small(info)
             }
         }
-        // The double gold hairline frame of printed calendar sheets.
-        .overlay(RoundedRectangle(cornerRadius: 12).stroke(c.heroAccent.opacity(0.25), lineWidth: 1).padding(9))
-        .overlay(RoundedRectangle(cornerRadius: 15).stroke(c.heroAccent.opacity(0.45), lineWidth: 1).padding(6))
+        // The double gold hairline frame of printed calendar sheets, concentric with the widget's own
+        // corners: ContainerRelativeShape takes the widget's shape, its radius less the inset (fixed
+        // radii 12 and 15 ran inside the home screen's larger corners, user 2026-12-04).
+        .overlay(ContainerRelativeShape().stroke(c.heroAccent.opacity(0.25), lineWidth: 1).padding(9))
+        .overlay(ContainerRelativeShape().stroke(c.heroAccent.opacity(0.45), lineWidth: 1).padding(6))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(weekdays[day.weekdayIndex]), \(day.day)/\(day.month)/\(String(day.year)), âm lịch \(info.lunar.day)/\(info.lunar.month)" + (name.map { ", \($0)" } ?? ""))
     }

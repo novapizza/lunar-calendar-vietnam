@@ -40,8 +40,11 @@ concurrency:
   group: ios-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# Xcode 27 (iOS 27 SDK): App Store Connect takes only builds made with it from April 2027 (ITMS-90725
+# on build 167, 2026-12-03). GitHub has it on its own image, runs-on: xcode-27 (Xcode 27.0, 27.1 and
+# 27.2, image 20261123); macos-26 stops at Xcode 26.6.
 env:
-  XCODE: /Applications/Xcode_26.6.app
+  XCODE: /Applications/Xcode_27.2.app
   XCODEGEN_URL: https://github.com/yonaskolb/XcodeGen/releases/download/2.45.4/xcodegen.zip
   XCODEGEN_SHA256: 090ec29491aad50aec10631bf6e62253fed733c50f3aab0f5ffc86bc170bdbef
 
@@ -49,7 +52,7 @@ jobs:
   check:
     name: Unsigned Release archive
     if: github.ref_type != 'tag'
-    runs-on: macos-26
+    runs-on: xcode-27
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -72,7 +75,7 @@ jobs:
   release:
     name: Build, sign and upload to App Store Connect
     if: github.ref_type == 'tag'
-    runs-on: macos-26
+    runs-on: xcode-27
     environment: appstore-release
     steps:
       - name: Version from the tag
