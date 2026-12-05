@@ -221,7 +221,7 @@ class ServicesTest {
         assertFalse(a("worship").suits("Khai", Rating.GOOD, 2, "Giáp", "Dần", ky))
         // A day's list keeps the data's order.
         val order = CalendarData.calendar.activities.map { it.key }
-        val days = (0 until 60).map { DayInfo.of(SolarDate(2026, 12, 1).plusDays(it)).activities.toList() }
+        val days = (0 until 60).map { DayInfo.of(SolarDate(2026, 12, 1).plusDays(it.toLong())).activities.toList() }
         days.forEach { assertEquals(order.filter { k -> k in it }, it) }
         assertTrue(days.any { "haircut" in it })
     }
