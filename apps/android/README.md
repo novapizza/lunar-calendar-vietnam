@@ -47,7 +47,9 @@ In CI the same key comes from environment variables (`ANDROID_UPLOAD_STORE_FILE`
 
 ### Publishing from GitHub Actions
 
-`.github/workflows/android-release.yml` runs on a tag `android-vX.Y.Z`, in one job (no unit tests: run `./gradlew :core:test` before tagging):
+On a pull request that touches `apps/android/` or `shared/`, the same workflow runs one job, "Unit tests and release build": `:core:test` and `:app:assembleRelease` signed with the debug key, without secrets.
+
+`.github/workflows/android-release.yml` runs on a tag `android-vX.Y.Z`, in one job (no unit tests: they ran on the pull request):
 1. In the environment `play-release` (limited to `android-v*` tags), the release notes check and `bundleRelease` signed with the upload key: versionName X.Y.Z, versionCode X·10000 + Y·100 + Z.
 2. A check that the bundle is not debug-signed (and matches `ANDROID_UPLOAD_CERT_SHA256` when set).
 3. The AAB and the R8 mapping kept as an artifact.

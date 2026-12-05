@@ -142,12 +142,10 @@ public struct AuspiciousDate: Hashable, Sendable {
 }
 
 public enum Auspicious {
-    /// The finder's three choices, as in the web app (Khởi công uses the "moving" rule).
-    public static let activities = [
-        Activity(key: "WEDDING", label: "Cưới Hỏi", field: "wedding"),
-        Activity(key: "GROUNDBREAKING", label: "Khởi Công", field: "moving"),
-        Activity(key: "OPENING", label: "Khai Trương", field: "opening"),
-    ]
+    /// The finder's choices: the activities of shared/data/calendar.json, as in the web app.
+    public static let activities: [Activity] = CalendarData.calendar.activities.map {
+        Activity(key: $0.key, label: $0.label, field: $0.key)
+    }
 
     /// Up to 10 days from [from] within monthsToScan × 31 days whose activities include the choice.
     public static func find(_ activityKey: String, from: SolarDate, monthsToScan: Int = 2) -> [AuspiciousDate] {

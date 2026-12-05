@@ -208,31 +208,182 @@
       "Chấp"
     ]
   },
-  "activities": {
-    "$comment": "An activity suits a day only when the day is rated good and its trực is listed here.",
-    "wedding": {
+  "kyDays": {
+    "tamNuong": {
+      "label": "Tam Nương",
+      "days": [
+        3,
+        7,
+        13,
+        18,
+        22,
+        27
+      ]
+    },
+    "nguyetKy": {
+      "label": "Nguyệt Kỵ",
+      "days": [
+        5,
+        14,
+        23
+      ]
+    }
+  },
+  "$activities": "Việc nên làm, in display order. An activity suits a day when (1) the lunar day is in lunarDays, if given, and (2) either the day is rated good (when good is true) with its trực in truc (when given), or its trực is in orTruc; and the day avoids none of: its can in avoidCan, its chi in avoidChi, its trực in avoidTruc, its lunar day in a kyDays set named in avoidKy. Sources (2026-12-05): avoidCan/avoidChi = Bành Tổ bách kỵ (彭祖百忌); kyDays = Tam Nương and Nguyệt Kỵ; haircut lunarDays = Ngọc Hạp Thông Thư as quoted for cắt tóc máu; truc lists of school, office, meeting, medical, worship = Học quán Sơn Chu's thập nhị trực. kyDays: lunar days avoided for big affairs.",
+  "activities": [
+    {
+      "key": "wedding",
       "label": "Cưới hỏi",
+      "good": true,
       "truc": [
         "Thành",
         "Định",
         "Mãn"
+      ],
+      "avoidChi": [
+        "Hợi"
+      ],
+      "avoidKy": [
+        "tamNuong",
+        "nguyetKy"
       ]
     },
-    "moving": {
+    {
+      "key": "moving",
       "label": "Chuyển nhà",
+      "good": true,
       "truc": [
         "Khai",
         "Thành",
         "Kiến"
+      ],
+      "avoidKy": [
+        "tamNuong",
+        "nguyetKy"
       ]
     },
-    "opening": {
+    {
+      "key": "opening",
       "label": "Khai trương",
+      "good": true,
       "truc": [
         "Khai",
         "Mãn",
         "Thành"
+      ],
+      "avoidKy": [
+        "tamNuong",
+        "nguyetKy"
+      ]
+    },
+    {
+      "key": "haircut",
+      "label": "Cắt tóc (tóc máu cho bé)",
+      "lunarDays": [
+        3,
+        4,
+        7,
+        8,
+        9,
+        10,
+        11,
+        13,
+        16,
+        19,
+        25,
+        26,
+        29
+      ],
+      "avoidCan": [
+        "Đinh"
+      ]
+    },
+    {
+      "key": "travel",
+      "label": "Xuất hành, đi xa",
+      "good": true,
+      "avoidChi": [
+        "Tỵ"
+      ],
+      "avoidKy": [
+        "tamNuong",
+        "nguyetKy"
+      ]
+    },
+    {
+      "key": "school",
+      "label": "Nhập học",
+      "good": true,
+      "truc": [
+        "Thành"
+      ],
+      "avoidKy": [
+        "tamNuong"
+      ]
+    },
+    {
+      "key": "office",
+      "label": "Nhậm chức",
+      "good": true,
+      "truc": [
+        "Thành"
+      ],
+      "avoidKy": [
+        "tamNuong"
+      ]
+    },
+    {
+      "key": "meeting",
+      "label": "Hội họp, ký kết",
+      "good": true,
+      "truc": [
+        "Định",
+        "Thành"
+      ],
+      "avoidCan": [
+        "Kỷ"
+      ]
+    },
+    {
+      "key": "medical",
+      "label": "Khám chữa bệnh",
+      "good": true,
+      "truc": [
+        "Trừ"
+      ],
+      "avoidChi": [
+        "Mùi"
+      ],
+      "avoidTruc": [
+        "Định"
+      ]
+    },
+    {
+      "key": "bed",
+      "label": "Kê giường",
+      "good": true,
+      "avoidChi": [
+        "Thân"
+      ]
+    },
+    {
+      "key": "worship",
+      "label": "Cúng lễ, cầu an",
+      "good": true,
+      "orTruc": [
+        "Mãn"
+      ],
+      "avoidChi": [
+        "Dần"
+      ]
+    },
+    {
+      "key": "planting",
+      "label": "Trồng cây",
+      "good": true,
+      "avoidCan": [
+        "Ất"
       ]
     }
-  }
+  ]
 }

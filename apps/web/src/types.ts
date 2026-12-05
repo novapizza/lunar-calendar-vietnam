@@ -13,11 +13,8 @@ export interface LunarInfo {
   stars: string[];
   truc: string;
   rating: 'good' | 'neutral' | 'bad';
-  activities: {
-    wedding: boolean;
-    moving: boolean;
-    opening: boolean;
-  };
+  /** Keys of the activities (shared/data/calendar.json) that suit the day, in display order. */
+  activities: string[];
 }
 
 export interface AuspiciousDate {

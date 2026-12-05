@@ -88,7 +88,7 @@ fun ToolsScreen(state: AppState, wide: Boolean) {
         Card(padding = 0.dp) {
             ToolRow(Icons.Filled.SwapHoriz, "Đổi ngày âm – dương", "Tra ngày dương ra ngày âm và ngược lại") { state.sheet = SheetKind.QUICK_DATE }
             Divider()
-            ToolRow(Icons.Filled.Search, "Tìm ngày tốt", "Cưới hỏi, khởi công, khai trương") { state.sheet = SheetKind.AUSPICIOUS }
+            ToolRow(Icons.Filled.Search, "Tìm ngày tốt", "Cưới hỏi, cắt tóc, xuất hành và 9 việc khác") { state.sheet = SheetKind.AUSPICIOUS }
             Divider()
             ToolRow(Icons.Filled.Download, "Xuất sự kiện âm lịch", "Giỗ, sinh nhật âm lịch ra file .ics cho Google Calendar") { state.sheet = SheetKind.LUNAR_EVENTS }
         }

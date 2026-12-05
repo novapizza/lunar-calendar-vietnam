@@ -98,22 +98,46 @@ private struct Assessment: View {
     }
 }
 
-/// "Việc nên làm": the three activities and the Trừ note.
+/// The SF Symbol of each activity key of shared/data/calendar.json (also Tìm ngày tốt's choices), as
+/// the web's ACTIVITY_ICONS.
+func activityIcon(_ key: String) -> String {
+    switch key {
+    case "wedding": "heart"
+    case "moving": "hammer"
+    case "opening": "storefront"
+    case "haircut": "scissors"
+    case "travel": "airplane"
+    case "school": "graduationcap"
+    case "office": "briefcase"
+    case "meeting": "person.2"
+    case "medical": "stethoscope"
+    case "bed": "bed.double"
+    case "worship": "flame"
+    case "planting": "leaf"
+    default: "calendar.badge.checkmark"
+    }
+}
+
+/// "Việc nên làm": the activities that suit the day only (user, 2026-12-05: the unsuitable ones are
+/// not listed), and the Trừ note.
 struct Activities: View {
     let info: DayInfo
     @Environment(\.colors) private var c
 
     var body: some View {
+        let suits = CalendarData.calendar.activities.filter { info.activities.contains($0.key) }
         Card {
             SectionLabel(text: "Việc nên làm")
             VStack(spacing: 8) {
-                ForEach([("wedding", "Cưới hỏi", "heart"), ("moving", "Chuyển nhà", "hammer"), ("opening", "Khai trương", "storefront")], id: \.0) { key, label, icon in
-                    let ok = info.activities.contains(key)
+                if suits.isEmpty {
+                    Text("Ngày này không hợp việc nào trong danh sách.").font(AppFont.sans(14)).foregroundStyle(c.fg2)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                ForEach(suits, id: \.key) { a in
                     HStack(spacing: 12) {
-                        IconTile(icon: icon, bg: ok ? c.goodSoft : c.surface2, fg: ok ? c.good : c.fg3, size: 36, iconSize: 16, radius: 12)
-                        Text(label).font(AppFont.sans(14, .semibold)).foregroundStyle(ok ? c.fg : c.fg2)
+                        IconTile(icon: activityIcon(a.key), bg: c.goodSoft, fg: c.good, size: 36, iconSize: 16, radius: 12)
+                        Text(a.label).font(AppFont.sans(14, .semibold)).foregroundStyle(c.fg)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                        Badge(text: ok ? "Tốt" : "Không hợp", fg: ok ? c.good : c.fg3, bg: ok ? c.goodSoft : c.surface2)
                     }
                 }
             }

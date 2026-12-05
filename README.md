@@ -27,8 +27,8 @@ A Vietnamese lunar calendar single-page application built with React 19, TypeScr
 - **Frown icon on calendar cells** marking every clashing day at a glance
 
 ### Auspicious Date Finder (Chọn Ngày Tốt)
-- Search upcoming good dates for **Cưới Hỏi**, **Khởi Công**, or **Khai Trương**
-- Results ranked by activity-specific Trực match (5-star = perfect fit)
+- Search upcoming good dates for twelve activities: **Cưới hỏi**, **Chuyển nhà**, **Khai trương**, **Cắt tóc (tóc máu cho bé)**, **Xuất hành**, **Nhập học**, **Nhậm chức**, **Hội họp, ký kết**, **Khám chữa bệnh**, **Kê giường**, **Cúng lễ**, **Trồng cây**
+- Each activity has "nên" conditions (Thập nhị trực, lunar days) and "kiêng" ones (Bành Tổ bách kỵ, Tam Nương, Nguyệt Kỵ), in `shared/data/calendar.json`; "Việc nên làm" lists only the activities that suit the day
 - Click a result to jump directly to that date on the calendar
 
 ### Quick Date Picker

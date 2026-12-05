@@ -1,11 +1,11 @@
-import type { ReactNode } from 'react';
 import { format } from 'date-fns';
 import { vi } from 'date-fns/locale';
-import { Search, Heart, Hammer, Store, ChevronRight, Sparkles } from 'lucide-react';
+import { Search, ChevronRight, Sparkles, CalendarCheck } from 'lucide-react';
 import { cn } from '../../lib/utils';
-import { ACTIVITY_RULES } from '../../services/lunarService';
+import { ACTIVITIES } from '../../services/lunarService';
 import { AuspiciousDate } from '../../types';
 import { Sheet } from '../Sheet';
+import { ACTIVITY_ICONS } from '../ActivitiesCard';
 
 interface Props {
   activeActivity: string | null;
@@ -14,12 +14,6 @@ interface Props {
   onSelectDate: (date: Date) => void;
   onClose: () => void;
 }
-
-const ACTIVITY_ICONS: Record<string, ReactNode> = {
-  WEDDING:        <Heart size={20} />,
-  GROUNDBREAKING: <Hammer size={20} />,
-  OPENING:        <Store size={20} />,
-};
 
 export function AuspiciousDateModal({
   activeActivity,
@@ -39,8 +33,9 @@ export function AuspiciousDateModal({
     >
       {/* Activity picker */}
       <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Loại việc">
-        {Object.entries(ACTIVITY_RULES).map(([key, rule]) => {
+        {ACTIVITIES.map(({ key, label }) => {
           const active = activeActivity === key;
+          const Icon = ACTIVITY_ICONS[key] ?? CalendarCheck;
           return (
             <button
               key={key}
@@ -52,8 +47,8 @@ export function AuspiciousDateModal({
                 active ? 'bg-brand text-on-brand' : 'bg-surface-2 text-fg hover:bg-surface-3',
               )}
             >
-              {ACTIVITY_ICONS[key]}
-              <span className="text-sm font-semibold">{rule.label}</span>
+              <Icon size={20} />
+              <span className="text-sm font-semibold text-center leading-tight">{label}</span>
             </button>
           );
         })}
@@ -100,7 +95,7 @@ export function AuspiciousDateModal({
       </div>
 
       <p className="mt-5 text-center text-[11px] text-fg-3">
-        Dựa trên hệ thống Trực truyền thống. Chỉ mang tính chất tham khảo.
+        Dựa trên Thập nhị trực, Bành Tổ bách kỵ, ngày Tam Nương, Nguyệt Kỵ. Chỉ mang tính chất tham khảo.
       </p>
     </Sheet>
   );

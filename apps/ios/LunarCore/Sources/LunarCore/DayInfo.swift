@@ -24,7 +24,7 @@ public struct DayInfo: Sendable {
     public let truc: String
     public let rating: Rating
     public let gioHoangDao: [Hour]
-    /// Activity keys of shared/data/calendar.json (wedding, moving, opening) that suit the day.
+    /// Keys of the activities of shared/data/calendar.json that suit the day (CalendarJson.activities gives the order).
     public let activities: Set<String>
     public let holiday: String?
     /// The first commemorative day or festival: printed on the sheet when there is no holiday, not red.
@@ -75,9 +75,10 @@ public enum DayFacts {
         let hours = cal.gioHoangDao.byDayChi[dayChi].map { i in
             Hour(chiIndex: i, chi: cal.chi[i], startHour: (i * 2 - 1 + 24) % 24, endHour: (i * 2 + 1) % 24)
         }
-        let activities: Set<String> = rating == .good
-            ? Set(cal.activities.filter { $0.value.truc.contains(truc) }.keys)
-            : []
+        let dayCan = cal.can[(jd + 9) % 10]
+        let activities = Set(cal.activities.filter {
+            $0.suits(truc: truc, rating: rating, lunarDay: lunar.day, can: dayCan, chi: cal.chi[dayChi], kyDays: cal.kyDays)
+        }.map(\.key))
         let h = CalendarData.holidays
         let holiday = h.lunar["\(lunar.day)-\(lunar.month)"] ?? h.solarHoliday(date)
         let observances = h.observancesOf(date, lunar)

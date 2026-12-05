@@ -159,16 +159,41 @@ export function getObservance(lunarDay: number, lunarMonth: number, date: Date):
 // Activity rules (used by the auspicious-date picker)
 // ---------------------------------------------------------------------------
 
-export const ACTIVITY_RULES: Readonly<Record<string, {
+/** One rule of "Việc nên làm" (shared/data/calendar.json, its "$activities" says how it is read). */
+export interface ActivityRule {
+  key: string;
   label: string;
-  requiredStars: string[];
-  forbiddenStars: string[];
-  preferredTruc: string[];
-}>> = {
-  WEDDING:       { label: 'Cưới Hỏi',   requiredStars: [], forbiddenStars: [], preferredTruc: [] },
-  GROUNDBREAKING:{ label: 'Khởi Công',  requiredStars: [], forbiddenStars: [], preferredTruc: [] },
-  OPENING:       { label: 'Khai Trương', requiredStars: [], forbiddenStars: [], preferredTruc: [] },
-};
+  good?: boolean;
+  truc?: string[];
+  orTruc?: string[];
+  lunarDays?: number[];
+  avoidCan?: string[];
+  avoidChi?: string[];
+  avoidTruc?: string[];
+  avoidKy?: string[];
+}
+
+/** The activities in display order (also the choices of Tìm ngày tốt). */
+export const ACTIVITIES: readonly ActivityRule[] = calendar.activities as readonly ActivityRule[];
+const KY_DAYS: Readonly<Record<string, { label: string; days: number[] }>> = calendar.kyDays;
+
+/** The facts of a day an activity rule reads. */
+export interface ActivityDay {
+  truc: string;
+  rating: LunarInfo['rating'];
+  lunarDay: number;
+  can: string;
+  chi: string;
+}
+
+/** Whether activity [a] suits day [d]: the "nên" conditions hold and no "kiêng" one does. */
+export function activitySuits(a: ActivityRule, d: ActivityDay): boolean {
+  if (a.lunarDays && !a.lunarDays.includes(d.lunarDay)) return false;
+  const base = (!a.good || d.rating === 'good') && (!a.truc || a.truc.includes(d.truc));
+  if (!base && !a.orTruc?.includes(d.truc)) return false;
+  if (a.avoidCan?.includes(d.can) || a.avoidChi?.includes(d.chi) || a.avoidTruc?.includes(d.truc)) return false;
+  return !(a.avoidKy ?? []).some(k => KY_DAYS[k]?.days.includes(d.lunarDay));
+}
 
 // ---------------------------------------------------------------------------
 // Core service functions
@@ -210,12 +235,12 @@ export function getLunarInfo(date: Date): LunarInfo {
     ? 'bad'
     : 'neutral';
 
-  // --- Activity suitability ---
-  const activities: LunarInfo['activities'] = {
-    wedding: rating === 'good' && calendar.activities.wedding.truc.includes(truc),
-    moving:  rating === 'good' && calendar.activities.moving.truc.includes(truc),
-    opening: rating === 'good' && calendar.activities.opening.truc.includes(truc),
-  };
+  // @dqcai/vn-lunar has a typo: "Bình" instead of "Bính" (丙) in its CAN array
+  const canChiDay = lunar.dayCanChi.replace(/^Bình /, 'Bính ');
+
+  // --- Activity suitability (only the suitable ones are kept, in display order) ---
+  const day: ActivityDay = { truc, rating, lunarDay: lunar.lunarDate.day, can: canChiDay.split(' ')[0], chi: dayChi };
+  const activities = ACTIVITIES.filter(a => activitySuits(a, day)).map(a => a.key);
 
   return {
     solarDate:    date,
@@ -223,8 +248,7 @@ export function getLunarInfo(date: Date): LunarInfo {
     lunarMonth:   lunar.lunarDate.month,
     lunarYear:    lunar.lunarDate.year,
     isLeap:       lunar.lunarDate.leap,
-    // @dqcai/vn-lunar has a typo: "Bình" instead of "Bính" (丙) in its CAN array
-    canChiDay:    lunar.dayCanChi.replace(/^Bình /, 'Bính '),
+    canChiDay,
     // Ho Ngoc Duc's rule (shared/data/calendar.json canChiRules). @dqcai/vn-lunar's monthCanChi
     // is one stem off (e.g. month 10 of 2026 is Kỷ Hợi, it says Mậu Hợi).
     canChiMonth:  monthCanChi(lunar.lunarDate.month, lunar.lunarDate.year),
@@ -250,22 +274,15 @@ export function getHoliday(
   return VIETNAMESE_HOLIDAYS[lunarKey] ?? solarHoliday(solarDay, solarMonth, year);
 }
 
-/** Activity key → LunarInfo activities field mapping. */
-const ACTIVITY_FIELD_MAP: Readonly<Record<string, keyof LunarInfo['activities']>> = {
-  WEDDING:       'wedding',
-  GROUNDBREAKING:'moving',
-  OPENING:       'opening',
-};
-
 /**
  * Scans forward from today and returns up to 10 auspicious dates for the
- * given activity within `monthsToScan * 31` days.
+ * given activity (a key of ACTIVITIES) within `monthsToScan * 31` days.
  *
- * Dates where the Truc matches the activity get score 10; generically good
+ * Days the activity suits get score 10; with an unknown key, generically good
  * days get score 7.
  */
 export function findBestDates(activityKey: string, monthsToScan = 3): AuspiciousDate[] {
-  const activityField = ACTIVITY_FIELD_MAP[activityKey];
+  const activityField = ACTIVITIES.find(a => a.key === activityKey)?.key;
   const results: AuspiciousDate[] = [];
   const cursor = new Date();
 
@@ -273,7 +290,7 @@ export function findBestDates(activityKey: string, monthsToScan = 3): Auspicious
     const info = getLunarInfo(cursor);
 
     const include = activityField
-      ? info.activities[activityField]          // activity selected: only exact matches (score 10)
+      ? info.activities.includes(activityField) // activity selected: only days it suits (score 10)
       : info.rating === 'good';                 // no activity: all good-rated days
 
     if (include) {

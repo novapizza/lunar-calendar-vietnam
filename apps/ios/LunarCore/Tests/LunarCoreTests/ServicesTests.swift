@@ -203,9 +203,29 @@ final class ServicesTests: XCTestCase {
     }
 
     func testAuspiciousFindsMatchingDays() {
-        let days = Auspicious.find("WEDDING", from: SolarDate(2026, 11, 21))
+        let days = Auspicious.find("wedding", from: SolarDate(2026, 11, 21))
         XCTAssertFalse(days.isEmpty)
         for d in days { XCTAssertTrue(DayInfo.of(d.date).activities.contains("wedding")) }
+    }
+
+    func testActivityRulesNenAndKieng() {
+        let all = CalendarData.calendar.activities, ky = CalendarData.calendar.kyDays
+        func a(_ key: String) -> ActivityJson { all.first { $0.key == key }! }
+        // Cắt tóc: only on its lunar days, never on a day of can Đinh, whatever the trực.
+        XCTAssertTrue(a("haircut").suits(truc: "Phá", rating: .bad, lunarDay: 4, can: "Giáp", chi: "Tý", kyDays: ky))
+        XCTAssertFalse(a("haircut").suits(truc: "Thành", rating: .good, lunarDay: 4, can: "Đinh", chi: "Tý", kyDays: ky))
+        XCTAssertFalse(a("haircut").suits(truc: "Thành", rating: .good, lunarDay: 5, can: "Giáp", chi: "Tý", kyDays: ky))
+        // Cưới hỏi: a good Thành day, but not a Hợi day, nor Tam Nương (3) or Nguyệt Kỵ (14).
+        XCTAssertTrue(a("wedding").suits(truc: "Thành", rating: .good, lunarDay: 2, can: "Giáp", chi: "Tý", kyDays: ky))
+        XCTAssertFalse(a("wedding").suits(truc: "Thành", rating: .good, lunarDay: 2, can: "Giáp", chi: "Hợi", kyDays: ky))
+        XCTAssertFalse(a("wedding").suits(truc: "Thành", rating: .good, lunarDay: 3, can: "Giáp", chi: "Tý", kyDays: ky))
+        XCTAssertFalse(a("wedding").suits(truc: "Thành", rating: .good, lunarDay: 14, can: "Giáp", chi: "Tý", kyDays: ky))
+        // Cúng lễ: a good day or a Mãn day (neutral), not a Dần day.
+        XCTAssertTrue(a("worship").suits(truc: "Mãn", rating: .neutral, lunarDay: 2, can: "Giáp", chi: "Tý", kyDays: ky))
+        XCTAssertFalse(a("worship").suits(truc: "Bình", rating: .neutral, lunarDay: 2, can: "Giáp", chi: "Tý", kyDays: ky))
+        XCTAssertFalse(a("worship").suits(truc: "Khai", rating: .good, lunarDay: 2, can: "Giáp", chi: "Dần", kyDays: ky))
+        // Over two months some day suits a haircut.
+        XCTAssertTrue((0..<60).contains { DayInfo.of(SolarDate(2026, 12, 1).plusDays($0)).activities.contains("haircut") })
     }
 
     func testOldNotesBecomeOneOffEvents() {

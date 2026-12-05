@@ -18,7 +18,7 @@ data class DayInfo(
     val truc: String,
     val rating: Rating,
     val gioHoangDao: List<Hour>,
-    /** Activity keys of shared/data/calendar.json (wedding, moving, opening) that suit the day. */
+    /** Keys of the activities of shared/data/calendar.json that suit the day, in display order. */
     val activities: Set<String>,
     val holiday: String?,
     /** The first commemorative day or festival: printed on the sheet when there is no holiday, not red. */
@@ -66,11 +66,10 @@ object DayFacts {
         val hours = cal.gioHoangDao.byDayChi[dayChi].map { i ->
             Hour(i, cal.chi[i], (i * 2 - 1 + 24) % 24, (i * 2 + 1) % 24)
         }
-        val activities = if (rating == Rating.GOOD) {
-            cal.activities.filterValues { truc in it.truc }.keys
-        } else {
-            emptySet()
-        }
+        val (dayCan, dayChiName) = dayCanChi.split(' ', limit = 2).let { it[0] to it[1] }
+        val activities = cal.activities
+            .filter { it.suits(truc, rating, lunar.day, dayCan, dayChiName, cal.kyDays) }
+            .mapTo(LinkedHashSet()) { it.key }
         val h = CalendarData.holidays
         val holiday = h.lunar["${lunar.day}-${lunar.month}"] ?: h.solarHoliday(date)
         val observances = h.observancesOf(date, lunar)

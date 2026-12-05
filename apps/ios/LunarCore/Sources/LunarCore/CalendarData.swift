@@ -2,7 +2,7 @@ import Foundation
 
 // Models of the JSON files in shared/data (copied into Resources/ by shared/scripts/gen-ios-data.mjs).
 
-/// Keys read from a JSON object whose keys are data ("10-3", "wedding", …).
+/// Keys read from a JSON object whose keys are data ("10-3", …).
 struct AnyKey: CodingKey {
     var stringValue: String
     var intValue: Int? { nil }
@@ -18,10 +18,12 @@ public struct CalendarJson: Decodable, Sendable {
     public let weekDaysShort: [String]
     public let gioHoangDao: GioHoangDaoJson
     public let truc: TrucJson
-    /// Activity rules by key; the JSON object also holds a "$comment" string, skipped.
-    public let activities: [String: ActivityJson]
+    /// "Việc nên làm" rules in display order (calendar.json's "$activities" says how they are read).
+    public let activities: [ActivityJson]
+    /// Named sets of lunar days avoided for big affairs (Tam Nương, Nguyệt Kỵ).
+    public let kyDays: [String: KyDaysJson]
 
-    enum CodingKeys: String, CodingKey { case can, chi, chiEmoji, weekDays, weekDaysShort, gioHoangDao, truc, activities }
+    enum CodingKeys: String, CodingKey { case can, chi, chiEmoji, weekDays, weekDaysShort, gioHoangDao, truc, activities, kyDays }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -32,12 +34,8 @@ public struct CalendarJson: Decodable, Sendable {
         weekDaysShort = try c.decode([String].self, forKey: .weekDaysShort)
         gioHoangDao = try c.decode(GioHoangDaoJson.self, forKey: .gioHoangDao)
         truc = try c.decode(TrucJson.self, forKey: .truc)
-        let a = try c.nestedContainer(keyedBy: AnyKey.self, forKey: .activities)
-        var out: [String: ActivityJson] = [:]
-        for k in a.allKeys where !k.stringValue.hasPrefix("$") {
-            out[k.stringValue] = try a.decode(ActivityJson.self, forKey: k)
-        }
-        activities = out
+        activities = try c.decode([ActivityJson].self, forKey: .activities)
+        kyDays = try c.decodeIfPresent([String: KyDaysJson].self, forKey: .kyDays) ?? [:]
     }
 }
 
@@ -52,9 +50,32 @@ public struct TrucJson: Decodable, Sendable {
     public let bad: [String]
 }
 
+/// One activity: the conditions it needs ("nên") and those it avoids ("kiêng").
 public struct ActivityJson: Decodable, Sendable {
+    public let key: String
     public let label: String
-    public let truc: [String]
+    public let good: Bool?
+    public let truc: [String]?
+    public let orTruc: [String]?
+    public let lunarDays: [Int]?
+    public let avoidCan: [String]?
+    public let avoidChi: [String]?
+    public let avoidTruc: [String]?
+    public let avoidKy: [String]?
+
+    /// Whether the activity suits a day with this trực, rating, lunar day and can chi.
+    public func suits(truc t: String, rating: Rating, lunarDay: Int, can: String, chi: String, kyDays: [String: KyDaysJson]) -> Bool {
+        if let lunarDays, !lunarDays.contains(lunarDay) { return false }
+        let base = (good != true || rating == .good) && (truc.map { $0.contains(t) } ?? true)
+        if !base && !(orTruc ?? []).contains(t) { return false }
+        if (avoidCan ?? []).contains(can) || (avoidChi ?? []).contains(chi) || (avoidTruc ?? []).contains(t) { return false }
+        return !(avoidKy ?? []).contains { kyDays[$0]?.days.contains(lunarDay) ?? false }
+    }
+}
+
+public struct KyDaysJson: Decodable, Sendable {
+    public let label: String
+    public let days: [Int]
 }
 
 public struct DayNamesJson: Decodable, Sendable {

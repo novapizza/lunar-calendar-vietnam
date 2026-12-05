@@ -3,7 +3,6 @@ package io.github.novapizza.licham.core
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
 
 // Models of the JSON files in shared/data (packaged as Java resources by core/build.gradle.kts).
 
@@ -16,14 +15,11 @@ data class CalendarJson(
     val weekDaysShort: List<String>,
     val gioHoangDao: GioHoangDaoJson,
     val truc: TrucJson,
-    /** Activity rules by key; also holds a "$comment" string, so it is read as raw JSON. */
-    @SerialName("activities") private val activitiesRaw: JsonObject,
-) {
-    val activities: Map<String, ActivityJson> by lazy {
-        activitiesRaw.filterKeys { !it.startsWith("$") }
-            .mapValues { (_, v) -> Json.decodeFromJsonElement(ActivityJson.serializer(), v) }
-    }
-}
+    /** "Việc nên làm" rules in display order (calendar.json's "$activities" says how they are read). */
+    val activities: List<ActivityJson>,
+    /** Named sets of lunar days avoided for big affairs (Tam Nương, Nguyệt Kỵ). */
+    val kyDays: Map<String, KyDaysJson> = emptyMap(),
+)
 
 @Serializable
 data class GioHoangDaoJson(val byDayChi: List<List<Int>>)
@@ -36,8 +32,32 @@ data class TrucJson(
     val bad: List<String>,
 )
 
+/** One activity: the conditions it needs ("nên") and those it avoids ("kiêng"). */
 @Serializable
-data class ActivityJson(val label: String, val truc: List<String>)
+data class ActivityJson(
+    val key: String,
+    val label: String,
+    val good: Boolean = false,
+    val truc: List<String>? = null,
+    val orTruc: List<String> = emptyList(),
+    val lunarDays: List<Int>? = null,
+    val avoidCan: List<String> = emptyList(),
+    val avoidChi: List<String> = emptyList(),
+    val avoidTruc: List<String> = emptyList(),
+    val avoidKy: List<String> = emptyList(),
+) {
+    /** Whether the activity suits a day with this trực, rating, lunar day and can chi. */
+    fun suits(truc: String, rating: Rating, lunarDay: Int, can: String, chi: String, kyDays: Map<String, KyDaysJson>): Boolean {
+        if (lunarDays != null && lunarDay !in lunarDays) return false
+        val base = (!good || rating == Rating.GOOD) && (this.truc == null || truc in this.truc)
+        if (!base && truc !in orTruc) return false
+        if (can in avoidCan || chi in avoidChi || truc in avoidTruc) return false
+        return avoidKy.none { lunarDay in (kyDays[it]?.days ?: emptyList()) }
+    }
+}
+
+@Serializable
+data class KyDaysJson(val label: String, val days: List<Int>)
 
 @Serializable
 data class DayNamesJson(val solar: Map<String, String> = emptyMap(), val lunar: Map<String, String> = emptyMap())

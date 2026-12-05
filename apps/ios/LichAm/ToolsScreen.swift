@@ -42,7 +42,7 @@ struct ToolsScreen: View {
         Card(padding: 0) {
             ToolRow(icon: "arrow.left.arrow.right", title: "Đổi ngày âm – dương", detail: "Tra ngày dương ra ngày âm và ngược lại") { state.pushSheet(.quickDate) }
             Hairline()
-            ToolRow(icon: "magnifyingglass", title: "Tìm ngày tốt", detail: "Cưới hỏi, khởi công, khai trương") { state.pushSheet(.auspicious) }
+            ToolRow(icon: "magnifyingglass", title: "Tìm ngày tốt", detail: "Cưới hỏi, cắt tóc, xuất hành và 9 việc khác") { state.pushSheet(.auspicious) }
             Hairline()
             ToolRow(icon: "square.and.arrow.down", title: "Xuất sự kiện âm lịch", detail: "Giỗ, sinh nhật âm lịch ra file .ics cho Google Calendar") { state.pushSheet(.lunarEvents) }
         }
