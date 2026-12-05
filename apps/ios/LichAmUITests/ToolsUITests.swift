@@ -56,7 +56,7 @@ final class ToolsUITests: XCTestCase {
         launch(tab: "tools")
         app.buttons["Tìm ngày tốt"].tap()
         XCTAssertTrue(app.staticTexts["Chọn loại việc ở trên để xem các ngày tốt."].waitForExistence(timeout: 3))
-        app.buttons["Cưới Hỏi"].tap()
+        app.buttons["Cưới hỏi"].tap()
         // Counted from the real today: two months always hold days good for a wedding (Trực rules).
         XCTAssertTrue(containing("ngày phù hợp").waitForExistence(timeout: 3))
         shot("t3-auspicious")

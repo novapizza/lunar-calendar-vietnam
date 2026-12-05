@@ -1,6 +1,7 @@
 package io.github.novapizza.licham.core
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -195,9 +196,34 @@ class ServicesTest {
 
     @Test
     fun auspiciousFindsMatchingDays() {
-        val days = Auspicious.find("WEDDING", SolarDate(2026, 11, 21))
+        val days = Auspicious.find("wedding", SolarDate(2026, 11, 21))
         assertTrue(days.isNotEmpty())
         days.forEach { assertTrue("wedding" in DayInfo.of(it.date).activities) }
+    }
+
+    @Test
+    fun activityRulesNenAndKieng() {
+        val a = { key: String -> CalendarData.calendar.activities.first { it.key == key } }
+        val ky = CalendarData.calendar.kyDays
+        // Cắt tóc: only on its lunar days, never on a day of can Đinh, whatever the trực.
+        assertTrue(a("haircut").suits("Phá", Rating.BAD, 4, "Giáp", "Tý", ky))
+        assertFalse(a("haircut").suits("Thành", Rating.GOOD, 4, "Đinh", "Tý", ky))
+        assertFalse(a("haircut").suits("Thành", Rating.GOOD, 5, "Giáp", "Tý", ky))
+        // Cưới hỏi: a good Thành day, but not a Hợi day, nor Tam Nương (3) or Nguyệt Kỵ (14).
+        assertTrue(a("wedding").suits("Thành", Rating.GOOD, 2, "Giáp", "Tý", ky))
+        assertFalse(a("wedding").suits("Thành", Rating.GOOD, 2, "Giáp", "Hợi", ky))
+        assertFalse(a("wedding").suits("Thành", Rating.GOOD, 3, "Giáp", "Tý", ky))
+        assertFalse(a("wedding").suits("Thành", Rating.GOOD, 14, "Giáp", "Tý", ky))
+        assertFalse(a("wedding").suits("Khai", Rating.GOOD, 2, "Giáp", "Tý", ky))
+        // Cúng lễ: a good day or a Mãn day (neutral), not a Dần day.
+        assertTrue(a("worship").suits("Mãn", Rating.NEUTRAL, 2, "Giáp", "Tý", ky))
+        assertFalse(a("worship").suits("Bình", Rating.NEUTRAL, 2, "Giáp", "Tý", ky))
+        assertFalse(a("worship").suits("Khai", Rating.GOOD, 2, "Giáp", "Dần", ky))
+        // A day's list keeps the data's order.
+        val order = CalendarData.calendar.activities.map { it.key }
+        val days = (0 until 60).map { DayInfo.of(SolarDate(2026, 12, 1).plusDays(it)).activities.toList() }
+        days.forEach { assertEquals(order.filter { k -> k in it }, it) }
+        assertTrue(days.any { "haircut" in it })
     }
 
     @Test

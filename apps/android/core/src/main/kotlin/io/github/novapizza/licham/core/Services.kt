@@ -273,12 +273,10 @@ data class Activity(val key: String, val label: String, val field: String)
 data class AuspiciousDate(val date: SolarDate, val lunarDate: String, val score: Int, val truc: String)
 
 object Auspicious {
-    /** The finder's three choices, as in the web app (Khởi công uses the "moving" rule). */
-    val ACTIVITIES = listOf(
-        Activity("WEDDING", "Cưới Hỏi", "wedding"),
-        Activity("GROUNDBREAKING", "Khởi Công", "moving"),
-        Activity("OPENING", "Khai Trương", "opening"),
-    )
+    /** The finder's choices: the activities of shared/data/calendar.json, as in the web app. */
+    val ACTIVITIES: List<Activity> by lazy {
+        CalendarData.calendar.activities.map { Activity(it.key, it.label, it.key) }
+    }
 
     /** Up to 10 days from [from] within monthsToScan × 31 days whose activities include the choice. */
     fun find(activityKey: String, from: SolarDate, monthsToScan: Int = 2): List<AuspiciousDate> {

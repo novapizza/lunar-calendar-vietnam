@@ -11,8 +11,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -37,12 +39,9 @@ import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.EventNote
-import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.FileDownload
-import androidx.compose.material.icons.outlined.Handyman
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.material3.Checkbox
@@ -462,18 +461,23 @@ private fun AuspiciousSheet(state: AppState, onClose: () -> Unit) {
     val c = LocalLichAmColors.current
     var active by remember { mutableStateOf<String?>(null) }
     var results by remember { mutableStateOf<List<AuspiciousDate>>(emptyList()) }
-    val icons = mapOf("WEDDING" to Icons.Outlined.FavoriteBorder, "GROUNDBREAKING" to Icons.Outlined.Handyman, "OPENING" to Icons.Outlined.Storefront)
     SheetFrame("Tìm ngày tốt", onClose, icon = Icons.Outlined.Search, subtitle = "Gợi ý trong 2 tháng tới") {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Auspicious.ACTIVITIES.forEach { a ->
-                val on = active == a.key
-                Column(
-                    Modifier.weight(1f).clip(R16).background(if (on) c.brand else c.surface2)
-                        .clickable { active = a.key; results = Auspicious.find(a.key, AppState.today()) }.padding(horizontal = 8.dp, vertical = 14.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Icon(icons.getValue(a.key), null, Modifier.size(20.dp), tint = if (on) c.onBrand else c.fg)
-                    Text(a.label, color = if (on) c.onBrand else c.fg, fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold)
+        // The activities of shared/data/calendar.json, three a row (the web's grid-cols-3).
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Auspicious.ACTIVITIES.chunked(3).forEach { row ->
+                Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    row.forEach { a ->
+                        val on = active == a.key
+                        Column(
+                            Modifier.weight(1f).fillMaxHeight().clip(R16).background(if (on) c.brand else c.surface2)
+                                .clickable { active = a.key; results = Auspicious.find(a.key, AppState.today()) }.padding(horizontal = 8.dp, vertical = 14.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Icon(activityIcon(a.key), null, Modifier.size(20.dp), tint = if (on) c.onBrand else c.fg)
+                            Text(a.label, color = if (on) c.onBrand else c.fg, fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+                        }
+                    }
+                    repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }

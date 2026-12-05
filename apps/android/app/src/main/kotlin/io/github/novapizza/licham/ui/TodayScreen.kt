@@ -13,12 +13,22 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.outlined.Bed
+import androidx.compose.material.icons.outlined.ContentCut
+import androidx.compose.material.icons.outlined.EventAvailable
 import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.Flight
+import androidx.compose.material.icons.outlined.Grass
+import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.Handyman
+import androidx.compose.material.icons.outlined.LocalFireDepartment
+import androidx.compose.material.icons.outlined.MedicalServices
+import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.outlined.SentimentDissatisfied
 import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material.icons.outlined.ThumbDown
 import androidx.compose.material.icons.outlined.ThumbUp
+import androidx.compose.material.icons.outlined.Work
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.novapizza.licham.AppState
 import io.github.novapizza.licham.Tab
+import io.github.novapizza.licham.core.CalendarData
 import io.github.novapizza.licham.core.DayFacts
 import io.github.novapizza.licham.core.DayInfo
 import io.github.novapizza.licham.core.Rating
@@ -109,25 +120,44 @@ private fun Assessment(state: AppState, info: DayInfo) {
     }
 }
 
-/** "Việc nên làm": the three activities and the Trừ note; also the Calendar's day panel. */
+/** The icon of each activity key of shared/data/calendar.json (also Tìm ngày tốt's choices), as the web's ACTIVITY_ICONS. */
+internal fun activityIcon(key: String): ImageVector = when (key) {
+    "wedding" -> Icons.Outlined.FavoriteBorder
+    "moving" -> Icons.Outlined.Handyman
+    "opening" -> Icons.Outlined.Storefront
+    "haircut" -> Icons.Outlined.ContentCut
+    "travel" -> Icons.Outlined.Flight
+    "school" -> Icons.Outlined.School
+    "office" -> Icons.Outlined.Work
+    "meeting" -> Icons.Outlined.Groups
+    "medical" -> Icons.Outlined.MedicalServices
+    "bed" -> Icons.Outlined.Bed
+    "worship" -> Icons.Outlined.LocalFireDepartment
+    "planting" -> Icons.Outlined.Grass
+    else -> Icons.Outlined.EventAvailable
+}
+
+/**
+ * "Việc nên làm": the activities that suit the day only (user, 2026-12-05: the unsuitable ones are
+ * not listed), and the Trừ note; also the Calendar's day panel.
+ */
 @Composable
 internal fun Activities(info: DayInfo) {
     val c = LocalLichAmColors.current
     Card {
         SectionLabel("Việc nên làm")
         VSpace(12.dp)
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(
-                Triple("wedding", "Cưới hỏi", Icons.Outlined.FavoriteBorder),
-                Triple("moving", "Chuyển nhà", Icons.Outlined.Handyman),
-                Triple("opening", "Khai trương", Icons.Outlined.Storefront),
-            ).forEach { (key, label, icon) ->
-                val ok = key in info.activities
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    IconTile(icon, if (ok) c.goodSoft else c.surface2, if (ok) c.good else c.fg3, size = 36.dp, iconSize = 17.dp, shape = R12)
-                    HSpace(12.dp)
-                    Text(label, color = if (ok) c.fg else c.fg2, fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                    Badge(if (ok) "Tốt" else "Không hợp", if (ok) c.good else c.fg3, if (ok) c.goodSoft else c.surface2)
+        val suits = CalendarData.calendar.activities.filter { it.key in info.activities }
+        if (suits.isEmpty()) {
+            Text("Ngày này không hợp việc nào trong danh sách.", color = c.fg2, fontSize = 14.sp, lineHeight = 20.sp)
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                suits.forEach { a ->
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        IconTile(activityIcon(a.key), c.goodSoft, c.good, size = 36.dp, iconSize = 17.dp, shape = R12)
+                        HSpace(12.dp)
+                        Text(a.label, color = c.fg, fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    }
                 }
             }
         }

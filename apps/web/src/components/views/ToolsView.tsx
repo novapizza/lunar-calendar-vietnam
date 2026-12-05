@@ -94,7 +94,7 @@ export function ToolsView({
               <ToolRow
                 icon={<Search size={18} />}
                 title="Tìm ngày tốt"
-                detail="Cưới hỏi, khởi công, khai trương"
+                detail="Cưới hỏi, cắt tóc, xuất hành và 9 việc khác"
                 onClick={onOpenAuspiciousPicker}
               />
               <ToolRow

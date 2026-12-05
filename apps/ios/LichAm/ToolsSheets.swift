@@ -270,17 +270,17 @@ private struct DateCard: View {
 
 // MARK: - Tìm ngày tốt
 
-/// Android's AuspiciousSheet: three kinds of work; the good days in the next two months.
+/// Android's AuspiciousSheet: the activities of shared/data/calendar.json, three a row; the days
+/// each suits in the next two months.
 struct AuspiciousSheet: View {
     @Environment(AppState.self) private var state
     @Environment(\.colors) private var c
     @State private var active: String?
     @State private var results: [AuspiciousDate] = []
-    private let icons = ["WEDDING": "heart", "GROUNDBREAKING": "hammer", "OPENING": "storefront"]
 
     var body: some View {
         SheetFrame(title: "Tìm ngày tốt", icon: "magnifyingglass", subtitle: "Gợi ý trong 2 tháng tới", onClose: { state.closeSheet() }) {
-            HStack(spacing: 8) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
                 ForEach(Auspicious.activities, id: \.key) { a in
                     let on = active == a.key
                     Button {
@@ -288,11 +288,12 @@ struct AuspiciousSheet: View {
                         results = Auspicious.find(a.key, from: today())
                     } label: {
                         VStack(spacing: 8) {
-                            Image(systemName: icons[a.key] ?? "star").font(.system(size: 18, weight: .medium))
-                            Text(a.label).font(AppFont.sans(14, .semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                            Image(systemName: activityIcon(a.key)).font(.system(size: 18, weight: .medium))
+                            Text(a.label).font(AppFont.sans(14, .semibold)).multilineTextAlignment(.center)
+                                .lineLimit(2).minimumScaleFactor(0.8)
                         }
                         .foregroundStyle(on ? c.onBrand : c.fg)
-                        .frame(maxWidth: .infinity)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .padding(.horizontal, 8).padding(.vertical, 14)
                         .background(RoundedRectangle(cornerRadius: 16).fill(on ? c.brand : c.surface2))
                         .contentShape(Rectangle())
