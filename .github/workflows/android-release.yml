@@ -9,6 +9,9 @@
 #                       internal holds that build, completed; then promotes it to production,
 #                       completed, with the same name and release notes (.github/scripts/play_promote.py).
 #                       Play sends it for review.
+#   pull requests       that touch the Android app or shared/: the core unit tests and a release build
+#                       signed with the debug key (R8 and lint vital included), to see that it builds,
+#                       as the iOS workflow's check (user, 2026-12-05). No secrets, no environment.
 #
 # versionName X.Y.Z, versionCode X·10000 + Y·100 + Z (Y and Z below 100); the release is named
 # "X.Y.Z (code)". Run workflow (by hand) on a tag does the same as pushing it. Release notes on Play
@@ -36,22 +39,56 @@ name: Android release
 on:
   push:
     tags: ['android-v*']
-  workflow_dispatch: # on a tag: the same as pushing it
+  pull_request:
+    paths:
+      - 'apps/android/**'
+      - 'shared/data/**' # packaged by :core
+      - 'shared/design/**'
+      - 'shared/test-vectors/**' # read by :core:test
+      - '.github/workflows/android-release.yml'
+  workflow_dispatch: # on a tag: the same as pushing it; on a branch: the check
 
 permissions:
   contents: read
 
+# Releases one at a time, never cancelled; a pull request's check is replaced by its next push.
 concurrency:
-  group: android-release
-  cancel-in-progress: false
+  group: ${{ github.event_name == 'pull_request' && format('android-check-{0}', github.ref) || 'android-release' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 defaults:
   run:
     working-directory: apps/android
 
 jobs:
+  check:
+    name: Unit tests and release build
+    if: github.ref_type != 'tag'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-read-only: true
+      # No ANDROID_UPLOAD_* variables: app/build.gradle.kts signs the release build with the debug key.
+      - name: Core unit tests and release build
+        run: ./gradlew :core:test :app:assembleRelease --console=plain
+      - name: Test report
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: core-test-report
+          path: apps/android/core/build/reports/tests/
+          retention-days: 7
+          if-no-files-found: ignore
+
   version:
     name: Version from the tag
+    if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
     outputs:
       name: ${{ steps.v.outputs.name }}
