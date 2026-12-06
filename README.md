@@ -120,6 +120,8 @@ npm run check          # fail if a generated file is out of date
 
 `apps/web/public/_headers` keeps `sw.js` uncached on Cloudflare so updates reach users. App icons for the web are generated from `apps/web/public/icon.svg` (a copy of `shared/design/icon.svg`): `npm run generate-pwa-assets -w @lunar/web`.
 
+**Deploy.** Cloudflare Workers Builds builds and deploys every push to `master` (`npm run build`, then `apps/web/dist` per `wrangler.jsonc`) and leaves a check "Workers Builds: lunar-calendar-vietnam" on the commit. It hears about pushes through the GitHub App "Cloudflare Workers and Pages", installed on the novapizza organisation for selected repositories: if this repository drops out of that list, pushes stop deploying without any error (2026-12-02 to 2026-12-06, the check was missing on every merge). Re-adding the repository does not rebuild the missed commits; the next push, or a build started from the Cloudflare dashboard, does.
+
 ---
 
 ## Exporting to Google Calendar
