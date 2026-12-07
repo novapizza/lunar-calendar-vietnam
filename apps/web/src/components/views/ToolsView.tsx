@@ -1,8 +1,12 @@
 import type { ReactNode } from 'react';
 import {
   ArrowLeftRight, Search, Download, ChevronRight, Info, Monitor, Sun, Moon, CalendarDays,
+  Apple, ExternalLink, Play,
 } from 'lucide-react';
 import { cn } from '../../lib/utils';
+import { OPEN_APP_URL, PLAY_URL } from '../../lib/androidApp';
+import { APP_STORE_URL } from '../../lib/iosApp';
+import { phonePlatform } from '../../lib/phone';
 import type { ThemePref } from '../../hooks/useTheme';
 import { ELEMENTS, paletteFor, type AccentPref, type Element, type Menh } from '../../lib/menh';
 
@@ -52,7 +56,8 @@ function accentOptions(menh: Menh | null) {
 /**
  * "Tiện ích": the tools that otherwise live behind chips in the calendar header
  * (date converter, auspicious-date finder, lunar event export) plus the settings
- * (birth date → mệnh and main colour, theme) and the app info.
+ * (birth date → mệnh and main colour, theme), the app info and the store links of the
+ * Android and iOS apps (user, 2026-12-07: findable after the install banner is closed).
  *
  * Layout: one column; two columns (tools | settings) from lg, and in book mode
  * (unfolded foldable) the same two groups are the left and right panes.
@@ -72,6 +77,7 @@ export function ToolsView({
   onOpenLunarEventModal,
   onOpenAbout,
 }: Props) {
+  const phone = phonePlatform();
   return (
     <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain pt-[env(safe-area-inset-top)]">
       <div className="max-w-2xl lg:max-w-5xl mx-auto px-4 rail:px-8 pt-4 rail:pt-8 pb-10">
@@ -202,6 +208,25 @@ export function ToolsView({
                 onClick={onOpenAbout}
               />
             </ul>
+
+            {/* The store links stay here for good: the install banner can be closed by mistake. */}
+            <p className="section-label px-1 -mb-2 mt-2">Tải app</p>
+            <ul className="card divide-y divide-line overflow-hidden">
+              <LinkRow
+                icon={<Play size={18} />}
+                title="App Android"
+                detail={phone === 'android' ? 'Mở app, chưa cài sẽ mở CH Play' : 'Trên Google Play'}
+                href={phone === 'android' ? OPEN_APP_URL : PLAY_URL}
+                newTab={!phone}
+              />
+              <LinkRow
+                icon={<Apple size={18} />}
+                title="App iPhone, iPad"
+                detail="Trên App Store, miễn phí"
+                href={APP_STORE_URL}
+                newTab={!phone}
+              />
+            </ul>
           </div>
         </div>
       </div>
@@ -209,20 +234,47 @@ export function ToolsView({
   );
 }
 
-function ToolRow({ icon, title, detail, onClick }: { icon: ReactNode; title: string; detail: string; onClick: () => void }) {
+const ROW_CLASS = 'w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-surface-2 active:bg-surface-3 transition-colors';
+
+interface RowProps { icon: ReactNode; title: string; detail: string }
+
+function RowBody({ icon, title, detail, trailing }: RowProps & { trailing: ReactNode }) {
+  return (
+    <>
+      <span className="w-10 h-10 shrink-0 rounded-2xl bg-brand-soft text-brand flex items-center justify-center">{icon}</span>
+      <span className="flex-1 min-w-0">
+        <span className="block text-sm font-semibold text-fg">{title}</span>
+        <span className="block text-xs text-fg-2 leading-snug">{detail}</span>
+      </span>
+      {trailing}
+    </>
+  );
+}
+
+function ToolRow({ onClick, ...row }: RowProps & { onClick: () => void }) {
   return (
     <li>
-      <button
-        onClick={onClick}
-        className="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-surface-2 active:bg-surface-3 transition-colors"
-      >
-        <span className="w-10 h-10 shrink-0 rounded-2xl bg-brand-soft text-brand flex items-center justify-center">{icon}</span>
-        <span className="flex-1 min-w-0">
-          <span className="block text-sm font-semibold text-fg">{title}</span>
-          <span className="block text-xs text-fg-2 leading-snug">{detail}</span>
-        </span>
-        <ChevronRight size={18} className="shrink-0 text-fg-3" />
+      <button onClick={onClick} className={ROW_CLASS}>
+        <RowBody {...row} trailing={<ChevronRight size={18} className="shrink-0 text-fg-3" />} />
       </button>
+    </li>
+  );
+}
+
+/**
+ * A row that leaves the web: a store page, or the Android app's intent link. On a phone it opens
+ * in the same tab (the store app takes over); on a computer in a new tab.
+ */
+function LinkRow({ href, newTab, ...row }: RowProps & { href: string; newTab: boolean }) {
+  return (
+    <li>
+      <a
+        href={href}
+        className={ROW_CLASS}
+        {...(newTab ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+      >
+        <RowBody {...row} trailing={<ExternalLink size={16} className="shrink-0 text-fg-3" />} />
+      </a>
     </li>
   );
 }

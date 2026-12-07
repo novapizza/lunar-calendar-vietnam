@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Download, ExternalLink, X } from 'lucide-react';
-import { isAndroid, OPEN_APP_URL } from '../lib/androidApp';
-import { APP_STORE_URL, isIos } from '../lib/iosApp';
+import { OPEN_APP_URL } from '../lib/androidApp';
+import { APP_STORE_URL } from '../lib/iosApp';
+import { phonePlatform } from '../lib/phone';
 import {
   canPromptInstall,
   isStandalone,
@@ -22,14 +23,6 @@ function recentlyDismissed(key: string): boolean {
   } catch {
     return false;
   }
-}
-
-type Platform = 'android' | 'ios' | 'other';
-
-function platform(): Platform {
-  if (isAndroid()) return 'android';
-  if (isIos()) return 'ios';
-  return 'other';
 }
 
 /** The store app offered on each phone platform. */
@@ -55,12 +48,13 @@ const NATIVE_APP = {
  * - iOS (any browser): the iOS app's App Store page instead of "Add to Home Screen"
  *   (user, 2026-12-07; lib/iosApp). Shown in the installed PWA too.
  * - Chrome / Edge on a computer: one-tap PWA install button.
- * Hidden when already installed, or for 30 days after the user closes it.
+ * Hidden when already installed, or for 30 days after the user closes it. Both store links stay
+ * at the bottom of Tiện ích (ToolsView), so closing this by mistake loses nothing.
  */
 export function InstallBanner() {
   const [canInstall, setCanInstall] = useState(canPromptInstall);
-  const [os] = useState(platform);
-  const key = os === 'other' ? DISMISS_KEY : APP_DISMISS_KEY;
+  const [os] = useState(phonePlatform);
+  const key = os ? APP_DISMISS_KEY : DISMISS_KEY;
   const [dismissed, setDismissed] = useState(() => recentlyDismissed(key));
 
   useEffect(() => onInstallAvailabilityChange(() => setCanInstall(canPromptInstall())), []);
@@ -71,7 +65,7 @@ export function InstallBanner() {
   };
   if (dismissed) return null;
 
-  if (os !== 'other') {
+  if (os) {
     const app = NATIVE_APP[os];
     return (
       <div className="card col-span-full flex items-center gap-3 p-3 pl-3.5">
