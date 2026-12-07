@@ -58,7 +58,7 @@ A Vietnamese lunar calendar single-page application built with React 19, TypeScr
 ### Mobile & Installable App (PWA)
 - Built for phones first: bottom tab bar, safe-area support (notch / home indicator), no horizontal scrolling down to 320px wide
 - Swipe left/right to change month (Lịch) or day (Hôm nay)
-- **Installable**: one-tap install on Android/Chrome/Edge; on iPhone a banner shows the Share → Add to Home Screen steps
+- **Installable**: one-tap install on Chrome/Edge; on Android a banner offers the Android app (opens it, or Google Play), on iPhone/iPad one offers the iOS app on the App Store (`apps/web/src/components/InstallBanner.tsx`)
 - **Works offline** — all lunar calculations run on the device; the service worker caches the app and its font
 - When a new version is deployed, a small "Đã có phiên bản mới" toast lets the user update (no surprise reloads while typing)
 

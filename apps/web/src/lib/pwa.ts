@@ -53,11 +53,3 @@ export function isStandalone(): boolean {
     (navigator as Navigator & { standalone?: boolean }).standalone === true
   );
 }
-
-/** iPhone/iPad Safari, which has no install prompt — only "Add to Home Screen". */
-export function isIosSafari(): boolean {
-  const ua = navigator.userAgent;
-  const isIos = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  const isOtherBrowser = /CriOS|FxiOS|EdgiOS|OPiOS/.test(ua);
-  return isIos && !isOtherBrowser;
-}
